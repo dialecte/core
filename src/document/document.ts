@@ -15,7 +15,7 @@ import type { AllExtensions, ExtensionsRegistry, QueryExtensions } from './types
 import type { Perf } from '@/perf'
 import type { ProjectChannelMessage } from '@/project/types'
 import type { Store } from '@/store'
-import type { AnyDialecteConfig, DialecteHooks } from '@/types'
+import type { AnyDialecteConfig, DialecteHooks, HookReports } from '@/types'
 
 /**
  * Document — the public entry point for querying and mutating a dialecte.
@@ -245,7 +245,7 @@ export class Document<
 			tx = transaction
 			const result = await fn(transaction)
 
-			await transaction.finishStaging()
+			await transaction.finishStaging({ reporting: false })
 			const { changes, version } = await transaction.commit({ writeId: changeId })
 			this.voidReadScopes()
 			// Refresh canUndo/canRedo on the shared entry locally (mirrors
@@ -306,7 +306,7 @@ export class Document<
 	 * Returns a PreparedTransaction with staged operations for preview,
 	 * then call commit() to apply or discard() to throw away.
 	 *
-	 * @intent preview changes before committing, ask a user to confirm an edit, dry-run a transaction
+	 * @intent preview changes before committing, ask a user to confirm an edit, dry-run a transaction, read what beforeCommit computed in a preview
 	 *
 	 * @example
 	 * ```ts
@@ -325,7 +325,11 @@ export class Document<
 	 */
 	async prepare(
 		fn: (tx: Transaction<GenericConfig> & AllExtensions<GenericExtension>) => Promise<void>,
-		options?: { label?: string },
+		options?: {
+			label?: string
+			/** Hand the `beforeCommit` hook a `reportToCaller` and keep what it reports on `reports`. */
+			reports?: boolean
+		},
 	): Promise<PreparedTransaction<GenericConfig, GenericExtension>> {
 		this.assertNoActiveTransaction()
 		this.activeTransactions++
@@ -333,10 +337,11 @@ export class Document<
 		this.state.error = null
 
 		const tx = this.makeTransaction()
+		let reports: HookReports
 
 		try {
 			await fn(this.withAllExtensions(tx))
-			await tx.finishStaging()
+			reports = await tx.finishStaging({ reporting: options?.reports ?? false })
 		} catch (error) {
 			this.activeTransactions--
 			this.state.loading = false
@@ -363,6 +368,8 @@ export class Document<
 			// alive in this closure. Exposed as Query (+ query extensions) so only
 			// reads are visible.
 			query: tx as unknown as Query<GenericConfig> & QueryExtensions<GenericExtension>,
+
+			reports,
 
 			commit: async () => {
 				if (settled) {

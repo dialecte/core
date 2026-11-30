@@ -1,4 +1,5 @@
 import type { AnyDefinition, AnyTypes } from './definition'
+import type { ReportToCaller } from './hook-reports'
 import type { ImportOptions, ExportOptions, IOHooks } from './io'
 import type { Operation } from './operations'
 import type { Namespace, RawRecord, TreeRecord } from './records'
@@ -137,10 +138,14 @@ export type TransactionHooks<GenericConfig extends AnyDialecteConfig> = {
 	 *
 	 * Return additional operations to stage (e.g., complete what the transaction
 	 * created, now that every record it adds is known). They do not call the hooks again.
+	 *
+	 * `reportToCaller` is there only when the caller reads what the hook reports (`prepare(fn, { reports: true })`):
+	 * hand it what the hook computed that a preview shows (each under its own key, once); without it, build none.
 	 */
 	beforeCommit?: (params: {
 		operations: ReadonlyArray<Operation<GenericConfig>>
 		query: Query<GenericConfig>
+		reportToCaller?: ReportToCaller
 	}) => Promise<Operation<GenericConfig>[]>
 }
 

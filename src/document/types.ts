@@ -9,7 +9,7 @@ import type { ExtensionModules, MergedExtensions } from './types.extensions'
 import type { DialecteError } from '@/errors'
 import type { Perf } from '@/perf'
 import type { Store } from '@/store'
-import type { AnyDialecteConfig, Operation, AnyRawRecord } from '@/types'
+import type { AnyDialecteConfig, Operation, AnyRawRecord, HookReports } from '@/types'
 
 /**
  * The document a project configured with `GenericModules` yields — i.e. the
@@ -117,6 +117,12 @@ export type PreparedTransaction<
 	 * record cache, after which the query reads the bare store.
 	 */
 	readonly query: Query<GenericConfig> & QueryExtensions<GenericExtension>
+	/**
+	 * What the `beforeCommit` hook reported, read with `readHookReport({ reports, key })`: empty unless the prepare
+	 * asked for reports (`{ reports: true }`). Plain data, kept after `commit()` and `discard()`; the commit does not
+	 * run the hook again, so it holds exactly the operations the reports describe.
+	 */
+	readonly reports: HookReports
 	commit(): Promise<void>
 	discard(): void
 }
