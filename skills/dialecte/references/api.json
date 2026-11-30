@@ -388,6 +388,16 @@
 			"declaredAt": "src/store/write-outcome.ts:32"
 		},
 		{
+			"path": "@dialecte/core/helpers.defineHookReport",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "<GenericReport>(params: { name: string; }) => HookReportKey<GenericReport>",
+			"summary": "A key a hook reports under and a caller reads by, typed by the report's value. Build it once, as a constant of the dialecte: the key object identifies the report, `name` only names it in errors.",
+			"intents": ["declare a report a hook hands back to the caller of prepare"],
+			"declaredAt": "src/helpers/hook-reports.ts:9"
+		},
+		{
 			"path": "@dialecte/core/helpers.evaluateExpectations",
 			"root": "export",
 			"entry": "@dialecte/core/helpers",
@@ -550,6 +560,19 @@
 				"look up the attributes of a held record in a pure function with no query"
 			],
 			"declaredAt": "src/helpers/read-attributes.ts:100"
+		},
+		{
+			"path": "@dialecte/core/helpers.readHookReport",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "<GenericReport>(params: { reports: HookReports; key: HookReportKey<GenericReport>; }) => GenericReport | undefined",
+			"summary": "What a hook reported under `key`, from the `reports` of a prepared transaction; `undefined` when it reported nothing under it (or the prepare did not ask for reports).",
+			"intents": [
+				"read what a hook reported from a prepared transaction",
+				"read the report of beforeCommit in a preview"
+			],
+			"declaredAt": "src/helpers/hook-reports.ts:22"
 		},
 		{
 			"path": "@dialecte/core/helpers.stripAttributes",
@@ -1321,7 +1344,7 @@
 			"signature": "() => Promise<void>",
 			"summary": "Close the connection to the project's store, shared by every document of the project: after it, no document of this project can read or write. With a built-in store (local, in-memory), opening the project again gives a new store: documents opened before stay closed, open them again from the project. A custom store is reopened in place. To finish with the project, use `project.close`.",
 			"intents": ["close the project's database connection from a document"],
-			"declaredAt": "src/document/document.ts:478"
+			"declaredAt": "src/document/document.ts:485"
 		},
 		{
 			"path": "doc.destroy",
@@ -1333,18 +1356,19 @@
 				"delete the whole project database from a document",
 				"wipe every document of the project"
 			],
-			"declaredAt": "src/document/document.ts:490"
+			"declaredAt": "src/document/document.ts:497"
 		},
 		{
 			"path": "doc.prepare",
 			"root": "doc",
 			"otherRoutes": [],
-			"signature": "(fn: (tx: Transaction<GenericConfig> & AllExtensions<GenericExtension>) => Promise<void>, options?: { label?: string; }) => Promise<PreparedTransaction<GenericConfig, GenericExtension>>",
+			"signature": "(fn: (tx: Transaction<GenericConfig> & AllExtensions<GenericExtension>) => Promise<void>, options?: { label?: string; reports?: boolean; }) => Promise<PreparedTransaction<GenericConfig, GenericExtension>>",
 			"summary": "Build up operations without committing. Returns a PreparedTransaction with staged operations for preview, then call commit() to apply or discard() to throw away.",
 			"intents": [
 				"preview changes before committing",
 				"ask a user to confirm an edit",
-				"dry-run a transaction"
+				"dry-run a transaction",
+				"read what beforeCommit computed in a preview"
 			],
 			"declaredAt": "src/document/document.ts:326"
 		},
@@ -2013,7 +2037,7 @@
 				"insert a child with attributes",
 				"build new content in a transaction"
 			],
-			"declaredAt": "src/document/transaction/main.ts:155",
+			"declaredAt": "src/document/transaction/main.ts:156",
 			"example": "const aRecord = await tx.addChild(root, {\n  tagName: 'A',\n  attributes: { name: 'aA1' },\n})"
 		},
 		{
@@ -2028,7 +2052,7 @@
 				"paste a tree read with getTree",
 				"map old ids to new ids"
 			],
-			"declaredAt": "src/document/transaction/main.ts:323",
+			"declaredAt": "src/document/transaction/main.ts:324",
 			"example": "const tree = await tx.getTree(aa1) // an AA_1 to copy\nconst { record, mappings } = await tx.deepClone(a, tree) // under an A"
 		},
 		{
@@ -2038,7 +2062,7 @@
 			"signature": "<GenericElement extends ElementsOf<GenericConfig>>(refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined) => Promise<RawRecord<GenericConfig, ParentsOf<GenericConfig, GenericElement>>>",
 			"summary": "Delete an element and its entire subtree.",
 			"intents": ["remove an element", "delete a subtree", "prune a child from its parent"],
-			"declaredAt": "src/document/transaction/main.ts:258",
+			"declaredAt": "src/document/transaction/main.ts:259",
 			"example": "const parentRecord = await tx.delete(aRecord)"
 		},
 		{
@@ -2052,7 +2076,7 @@
 				"make sure a singleton container exists before adding under it",
 				"add a child without duplicating it"
 			],
-			"declaredAt": "src/document/transaction/main.ts:198",
+			"declaredAt": "src/document/transaction/main.ts:199",
 			"example": "const a = await tx.ensureChild(root, {\n  tagName: 'A',\n  attributes: {},\n})"
 		},
 		{
@@ -2067,7 +2091,7 @@
 				"move a subtree under another parent",
 				"reorder an element among its siblings"
 			],
-			"declaredAt": "src/document/transaction/main.ts:289",
+			"declaredAt": "src/document/transaction/main.ts:290",
 			"example": "await tx.move(aa1, { parent: otherA })"
 		},
 		{
@@ -2125,7 +2149,7 @@
 				"rename an element through its name attribute",
 				"set an element's text value"
 			],
-			"declaredAt": "src/document/transaction/main.ts:231",
+			"declaredAt": "src/document/transaction/main.ts:232",
 			"example": "await tx.update(root, {\n  attributes: { name: 'aA1', desc: 'new element' },\n})"
 		}
 	]

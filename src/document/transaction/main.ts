@@ -38,6 +38,7 @@ import type {
 	AnyDialecteConfig,
 	ChildrenOf,
 	ElementsOf,
+	HookReports,
 	Operation,
 	ParentsOf,
 	RawRecord,
@@ -341,14 +342,20 @@ export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<
 
 	/**
 	 * Run the `beforeCommit` hook once, when the transaction's work is done, and stage
-	 * what it returns. Called by Document.transaction() / prepare() after the callback; not meant for callers.
+	 * what it returns; with `reporting`, answer what it reported. Called by Document.transaction() / prepare() after
+	 * the callback; not meant for callers.
 	 *
 	 * @internal Used by Document.transaction and Document.prepare to run beforeCommit hooks.
 	 */
-	async finishStaging(): Promise<void> {
-		if (this.stagingFinished) return
+	async finishStaging(params: { reporting: boolean }): Promise<HookReports> {
+		if (this.stagingFinished) return new Map()
 		this.stagingFinished = true
-		await stageBeforeCommit({ hooks: this.hooks, context: this.context, query: this })
+		return stageBeforeCommit({
+			hooks: this.hooks,
+			context: this.context,
+			query: this,
+			reporting: params.reporting,
+		})
 	}
 
 	/**

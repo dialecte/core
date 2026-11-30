@@ -209,6 +209,12 @@ const value = written
 
 ---
 
+## Hook reports
+
+### `defineHookReport` / `readHookReport`
+
+`defineHookReport<T>({ name })` builds the key a `beforeCommit` hook reports under (once, as a constant of the dialecte: the key object identifies the report, `name` only names it in errors). `readHookReport({ reports, key })` reads it from a prepared transaction's `reports`, typed by the key; `undefined` when nothing was reported under it. See [hook reports](/api/hooks#beforecommit).
+
 ## Record factory
 
 ### `standardizeRecord`

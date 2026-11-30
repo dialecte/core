@@ -71,6 +71,8 @@ await prepared.commit()
 // prepared.discard()
 ```
 
+With `{ reports: true }`, the dialecte's `beforeCommit` hook hands back what it computed (see [hook reports](/api/hooks#beforecommit)); read it from `prepared.reports` with `readHookReport({ reports, key })`. The commit does not run the hook again, so it holds exactly what the reports describe.
+
 ### PreparedTransaction
 
 `summarizeOperations(operations)` (exported from `@dialecte/core`) gives the same summary for any list of staged operations.
@@ -80,6 +82,7 @@ await prepared.commit()
 | `operations` | `ReadonlyArray<Operation>` | Staged operations for preview                                                                                        |
 | `summary`    | `OperationsSummary`        | One count per record, as the commit merges the operations (created then updated is one creation): totals and `byTag` |
 | `query`      | `Query`                    | Read-only view of the uncommitted state — use `query.getSnapshot()` to preview the staged tree/XML before committing |
+| `reports`    | `HookReports`              | What `beforeCommit` reported, empty unless the prepare asked `{ reports: true }`; kept after `commit()`/`discard()`  |
 | `commit()`   | `() => Promise<void>`      | Apply all staged operations                                                                                          |
 | `discard()`  | `() => void`               | Throw away all staged operations                                                                                     |
 

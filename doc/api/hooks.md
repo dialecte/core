@@ -167,10 +167,30 @@ Use it for a rule that needs the whole transaction: `afterCreated` runs as soon 
 beforeCommit?: (params: {
   operations: ReadonlyArray<Operation<Config>>
   query: Query<Config>
+  reportToCaller?: ReportToCaller
 }) => Promise<Operation<Config>[]>
 ```
 
 **Return** — additional operations to stage (e.g., give each created element a child it must have and was not given). They do not call any hook again, `beforeCommit` included. A transaction whose callback throws does not reach it.
+
+**Reports** — `reportToCaller` is there only when the caller reads them: `document.prepare(fn, { reports: true })`. Hand it what the hook computed that a preview shows, so the preview does not compute it a second time; without it (a plain `prepare`, every `transaction`), build none. Each report goes under a key the dialecte builds once with `defineHookReport`; the caller reads it from `prepared.reports` with `readHookReport`:
+
+```ts
+// the dialecte
+export const REMOVED_REPORT = defineHookReport<{ removed: number }>({ name: 'removed' })
+
+async function beforeCommit({ operations, query, reportToCaller }) {
+	const staged = await planCommit({ operations, query })
+	reportToCaller?.({ key: REMOVED_REPORT, value: { removed: staged.length } })
+	return staged
+}
+
+// the caller
+const prepared = await doc.prepare(write, { reports: true })
+const removed = readHookReport({ reports: prepared.reports, key: REMOVED_REPORT })
+```
+
+A key reported twice, or a report after the hook settled, throws `ASSERTION_FAILED`. A hook that throws fails the `prepare`, its reports with it.
 
 ---
 
