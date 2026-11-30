@@ -153,6 +153,7 @@ describe('commitTransaction', () => {
 			total: 1,
 			label: '',
 			step: null,
+			fraction: 0,
 		})
 	})
 

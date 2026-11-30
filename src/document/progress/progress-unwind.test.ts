@@ -1,3 +1,4 @@
+// dialecte-allow test-file-long: one suite over one fixture document; main carries it at 360 lines, this lot only added `fraction` to its recorded progress values (one sequence, kept whole)
 import { createProgressReporter } from './create-progress-reporter'
 
 import { describe, expect, it } from 'vitest'
@@ -128,19 +129,55 @@ describe('progress after a nested op throws', () => {
 		})
 
 		expect(seen).toEqual([
-			{ current: 0, total: 2, label: 'Working', step: null },
-			{ current: 0, total: 2, label: 'Cloning', step: null },
-			{ current: 0, total: 2, label: 'Cloning', step: { current: 0, total: 3 } },
-			{ current: 0, total: 2, label: 'Cloning', step: { current: 0, total: 3 } },
-			{ current: 0, total: 2, label: 'Cloning', step: { current: 1, total: 3 } },
-			{ current: 0, total: 2, label: 'Cloning', step: { current: 2, total: 3 } },
-			{ current: 0, total: 2, label: 'Cloning', step: null },
-			{ current: 1, total: 2, label: 'Cloning again', step: null },
-			{ current: 1, total: 2, label: 'Cloning again', step: { current: 0, total: 3 } },
-			{ current: 1, total: 2, label: 'Cloning again', step: { current: 0, total: 3 } },
-			{ current: 1, total: 2, label: 'Cloning again', step: { current: 1, total: 3 } },
-			{ current: 1, total: 2, label: 'Cloning again', step: { current: 2, total: 3 } },
-			{ current: 1, total: 2, label: 'Cloning again', step: null },
+			{ current: 0, total: 2, label: 'Working', step: null, fraction: 0 },
+			{ current: 0, total: 2, label: 'Cloning', step: null, fraction: 0 },
+			{ current: 0, total: 2, label: 'Cloning', step: { current: 0, total: 3 }, fraction: 0 },
+			{ current: 0, total: 2, label: 'Cloning', step: { current: 0, total: 3 }, fraction: 0 },
+			{
+				current: 0,
+				total: 2,
+				label: 'Cloning',
+				step: { current: 1, total: 3 },
+				fraction: 1 / 3 / 2,
+			},
+			{
+				current: 0,
+				total: 2,
+				label: 'Cloning',
+				step: { current: 2, total: 3 },
+				fraction: 2 / 3 / 2,
+			},
+			{ current: 0, total: 2, label: 'Cloning', step: null, fraction: 2 / 3 / 2 },
+			{ current: 1, total: 2, label: 'Cloning again', step: null, fraction: 1 / 2 },
+			{
+				current: 1,
+				total: 2,
+				label: 'Cloning again',
+				step: { current: 0, total: 3 },
+				fraction: 1 / 2,
+			},
+			{
+				current: 1,
+				total: 2,
+				label: 'Cloning again',
+				step: { current: 0, total: 3 },
+				fraction: 1 / 2,
+			},
+			{
+				current: 1,
+				total: 2,
+				label: 'Cloning again',
+				step: { current: 1, total: 3 },
+				fraction: (1 + 1 / 3) / 2,
+			},
+			{
+				current: 1,
+				total: 2,
+				label: 'Cloning again',
+				step: { current: 2, total: 3 },
+				fraction: (1 + 2 / 3) / 2,
+			},
+			{ current: 1, total: 2, label: 'Cloning again', step: null, fraction: (1 + 2 / 3) / 2 },
 		])
 		expect(document.state.progress).toBeNull()
 	})
@@ -304,7 +341,13 @@ describe('progress after a prepare', () => {
 			afterDiscard = copyOf(document.state.progress)
 		})
 
-		expect(afterDiscard).toEqual({ current: 0, total: 2, label: 'Running', step: null })
+		expect(afterDiscard).toEqual({
+			current: 0,
+			total: 2,
+			label: 'Running',
+			step: null,
+			fraction: 0,
+		})
 	})
 })
 

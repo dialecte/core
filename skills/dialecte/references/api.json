@@ -2101,7 +2101,7 @@
 			"signature": "() => void",
 			"summary": "Pop the innermost plan. Clears progress only once the stack is empty.",
 			"intents": ["close a nested progress plan", "finish reporting progress for a step"],
-			"declaredAt": "src/document/progress/progress.types.ts:58"
+			"declaredAt": "src/document/progress/progress.types.ts:84"
 		},
 		{
 			"path": "tx.progress.nextStep",
@@ -2110,7 +2110,7 @@
 			"signature": "(label?: string | undefined) => void",
 			"summary": "Advance the innermost plan by one step (close-previous); optionally recaption.",
 			"intents": ["mark a progress step done", "update the progress caption"],
-			"declaredAt": "src/document/progress/progress.types.ts:52"
+			"declaredAt": "src/document/progress/progress.types.ts:78"
 		},
 		{
 			"path": "tx.progress.plan",
@@ -2123,7 +2123,7 @@
 				"announce how many steps a transaction or nested step has",
 				"show a progress bar caption"
 			],
-			"declaredAt": "src/document/progress/progress.types.ts:46"
+			"declaredAt": "src/document/progress/progress.types.ts:72"
 		},
 		{
 			"path": "tx.progress.runInPlan",
@@ -2135,7 +2135,7 @@
 				"run a step inside a progress plan that always closes",
 				"report progress of a nested op that may throw"
 			],
-			"declaredAt": "src/document/progress/progress.types.ts:70"
+			"declaredAt": "src/document/progress/progress.types.ts:96"
 		},
 		{
 			"path": "tx.update",

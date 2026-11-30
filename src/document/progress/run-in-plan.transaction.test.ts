@@ -151,8 +151,74 @@ describe('progress after a successful commit', () => {
 		// the commit plan, one step per record written, then its close in one event
 		expect(seenAtEachEvent.length - eventsBefore).toBe(4)
 		const atClose = seenAtEachEvent.at(-1)
-		expect(atClose?.progress).toEqual(before)
+		// the frame under it as before, with the commit's 1 of 2 written records kept as the step's mark
+		expect(atClose?.progress).toEqual(before && { ...before, fraction: 0.5 / 2 })
 		expect(atClose?.loading).toBe(true)
 		expect(atClose?.lastUpdate).not.toBeNull()
+	})
+})
+
+describe('DocumentProgress.fraction across a transaction', () => {
+	it('a prepare whose body plan holds a nested run, then prepared.commit() nested in the last step of the body -> the fraction never goes down', async () => {
+		const { source } = await createTestProject({ sourceXml: SOURCE_XML })
+		const document = source.document
+		const [root] = await document.query.getRecordsByTagName('Root')
+		const fractions: (number | null)[] = []
+		document.subscribe(function recordFraction() {
+			fractions.push(document.state.progress ? document.state.progress.fraction : null)
+		})
+
+		const prepared = await document.prepare(async (tx) => {
+			tx.progress.plan({ steps: 2, label: 'Body' })
+			tx.progress.nextStep()
+			await tx.progress.runInPlan({
+				plan: { steps: 3, label: 'Apply' },
+				run: async () => {
+					tx.progress.nextStep()
+					await tx.addChild(root, { tagName: 'A', attributes: { aA: 'one' } })
+					tx.progress.nextStep()
+					await tx.addChild(root, { tagName: 'A', attributes: { aA: 'two' } })
+					tx.progress.nextStep()
+				},
+			})
+			tx.progress.nextStep('Saving')
+		})
+		const atSaving = document.state.progress?.fraction
+		await prepared.commit()
+
+		const shown = fractions.filter((fraction): fraction is number => fraction !== null)
+		const drops = shown.filter((fraction, index) => index > 0 && fraction < shown[index - 1])
+		expect(atSaving).toBe(0.5)
+		expect(shown.filter((fraction) => fraction > 0.5).length).toBeGreaterThan(0)
+		expect(drops).toEqual([])
+		expect(document.state.progress).toBeNull()
+	})
+
+	it('a transaction body with no plan of its own -> the op plan ends with the bar cleared, then the commit plan starts a new main at 0', async () => {
+		const { source } = await createTestProject({ sourceXml: SOURCE_XML })
+		const document = source.document
+		const [root] = await document.query.getRecordsByTagName('Root')
+		const fractions: (number | null)[] = []
+		document.subscribe(function recordFraction() {
+			fractions.push(document.state.progress ? document.state.progress.fraction : null)
+		})
+
+		await document.transaction(async (tx) => {
+			await tx.progress.runInPlan({
+				plan: { steps: 2 },
+				run: async () => {
+					tx.progress.nextStep()
+					await tx.addChild(root, { tagName: 'A', attributes: { aA: 'one' } })
+					tx.progress.nextStep()
+				},
+			})
+		})
+
+		// the op's plan: 0, 0, 0.5; its end clears the bar; the commit's own plan then starts again from 0
+		// the transaction's own events before the op's plan show no bar
+		const opStart = fractions.findIndex((fraction) => fraction !== null)
+		const opEnd = fractions.indexOf(null, opStart)
+		expect(fractions.slice(opStart, opEnd)).toEqual([0, 0, 0.5])
+		expect(fractions.slice(opEnd).find((fraction) => fraction !== null)).toBe(0)
 	})
 })

@@ -36,6 +36,7 @@ type DocumentProgress = {
 	total: number // main plan step count, fixed by its plan({ steps })
 	label: string // live caption (deepest plan's, else the main's)
 	step: { current: number; total: number } | null // fine sub-progress of the deepest nested plan
+	fraction: number // share of the whole plan stack done, 0..1
 } | null
 ```
 
@@ -45,6 +46,29 @@ plan of whatever long-running core op (`commit`, `deepClone`, `importTypes`, ...
 is currently running inside that main — purely cosmetic, it never changes
 `current`/`total`. A bare `doc.transaction()` where a lone op opens a `plan()`
 simply makes that op the main bar itself (no `step`).
+
+`fraction` is the whole stack as one bar, 0..1: each nested plan fills the step of
+its parent it runs in, so a plan two levels down moves the bar by its share of that
+step. It never goes down while plans step and end normally: a nested plan that ends
+leaves its share as the mark of its parent's step until that step closes, and a
+second plan in the same step starts under that mark. A plan cut by a throw gives its
+share back. It stays below 1 while a plan is open (a plan's last step is never
+closed); the bar clears (`null`) when the transaction ends. For one bar over a body
+and its commit, open a body plan with one step per part: without it, the op's plan
+ends with the bar cleared and the commit's plan starts a new one at 0.
+
+```ts
+await doc.transaction(async (tx) => {
+	tx.progress.plan({ steps: 2 }) // the work, then the commit
+	tx.progress.nextStep('Applying…') // opens step 0: the op below fills it
+	await applyChanges(tx) // its own plans nest in step 0
+	tx.progress.nextStep('Saving…') // closes step 0: the commit's plan nests in step 1
+})
+```
+
+The first `nextStep()` right after `plan()` matters: `nextStep` closes the previous
+step only once one is open, so without it `'Saving…'` would only open step 0 and the
+commit would land in the same step as the work.
 
 ```ts
 v-if="doc.state.progress"
@@ -86,6 +110,18 @@ had. A hand-written `plan()` / `endPlan()` pair stays for a flat plan that canno
 throw. The transaction body's main plan is the exception: the transaction closes it
 for you (its `finally` runs `forceClear()`). You never inspect the stack: a nested op
 reports the same way whether it runs top-level or inside another plan.
+
+Steps weigh 1 each unless the plan gives `weights`, one per step (each finite and not
+negative, with a finite sum above 0; `plan()` throws otherwise): a step's weight is
+its share of the plan's `fraction`, and a plan nested in it fills that share.
+
+```ts
+tx.progress.plan({ steps: 3, weights: [1, 8, 1], label: 'Merging' })
+tx.progress.nextStep('Checking')
+tx.progress.nextStep('Writing') // the nested plans below fill 8/10 of the bar
+await cloneStuff(tx, nodes)
+tx.progress.nextStep('Saving')
+```
 
 ```ts
 async function cloneStuff(tx, nodes) {

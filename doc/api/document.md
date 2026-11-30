@@ -104,7 +104,7 @@ Each `Document` exposes a reactive `state` object of type `DocumentState`. This 
 ```ts
 doc.state.loading // boolean - true while busy
 doc.state.error // DialecteError | null
-doc.state.progress // DocumentProgress - { current, total, label, step } | null
+doc.state.progress // DocumentProgress - { current, total, label, step, fraction } | null
 doc.state.history // TransactionEntry[] - breadcrumb trail
 doc.state.lastUpdate // number | null - timestamp of last commit
 ```
@@ -125,6 +125,7 @@ type DocumentProgress = {
 	total: number // main plan step count
 	label: string // live caption (deepest plan's, else the main's)
 	step: { current: number; total: number } | null // fine sub-progress of the deepest nested plan, cosmetic
+	fraction: number // share of the whole plan stack done, 0..1: one bar over every nested plan
 } | null
 
 type TransactionEntry = {

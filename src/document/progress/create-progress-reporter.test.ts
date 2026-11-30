@@ -14,7 +14,13 @@ describe('createProgressReporter — plan / nextStep / endPlan', () => {
 		const reporter = createProgressReporter(state)
 
 		reporter.plan({ steps: 5, label: 'Applying…' })
-		expect(state.progress).toEqual({ current: 0, total: 5, label: 'Applying…', step: null })
+		expect(state.progress).toEqual({
+			current: 0,
+			total: 5,
+			label: 'Applying…',
+			step: null,
+			fraction: 0,
+		})
 
 		reporter.nextStep('Integrating A') // first step — nothing to close
 		expect(state.progress?.current).toBe(0)
@@ -46,7 +52,7 @@ describe('createProgressReporter — plan / nextStep / endPlan', () => {
 		const reporter = createProgressReporter(state)
 
 		reporter.plan({ steps: 2 })
-		expect(state.progress).toEqual({ current: 0, total: 2, label: '', step: null })
+		expect(state.progress).toEqual({ current: 0, total: 2, label: '', step: null, fraction: 0 })
 	})
 
 	it('endPlan() on the only frame clears progress', () => {
@@ -98,7 +104,13 @@ describe('createProgressReporter — nested plans (composable, no clobber)', () 
 
 		reporter.plan({ steps: 2, label: 'Applying…' }) // main
 		reporter.nextStep('Integrating A')
-		expect(state.progress).toEqual({ current: 0, total: 2, label: 'Integrating A', step: null })
+		expect(state.progress).toEqual({
+			current: 0,
+			total: 2,
+			label: 'Integrating A',
+			step: null,
+			fraction: 0,
+		})
 
 		reporter.plan({ steps: 8 }) // nested op (e.g. deepClone) — no label, inherits caption
 		expect(state.progress).toEqual({
@@ -106,6 +118,7 @@ describe('createProgressReporter — nested plans (composable, no clobber)', () 
 			total: 2,
 			label: 'Integrating A', // deepest has no label → falls back to main caption
 			step: { current: 0, total: 8 },
+			fraction: 0,
 		})
 
 		reporter.nextStep()
@@ -115,7 +128,13 @@ describe('createProgressReporter — nested plans (composable, no clobber)', () 
 		expect(state.progress?.current).toBe(0) // main untouched by the child's steps
 
 		reporter.endPlan() // pop child — main resurfaces, step gone
-		expect(state.progress).toEqual({ current: 0, total: 2, label: 'Integrating A', step: null })
+		expect(state.progress).toEqual({
+			current: 0,
+			total: 2,
+			label: 'Integrating A',
+			step: null,
+			fraction: 0.125,
+		}) // the child's 2 of 8 stays as the step's mark
 
 		reporter.nextStep('Saving') // main keeps advancing on its own frame
 		expect(state.progress?.current).toBe(1)
@@ -156,7 +175,13 @@ describe('createProgressReporter — nested plans (composable, no clobber)', () 
 		const reporter = createProgressReporter(state)
 
 		reporter.plan({ steps: 50, label: 'Committing' })
-		expect(state.progress).toEqual({ current: 0, total: 50, label: 'Committing', step: null })
+		expect(state.progress).toEqual({
+			current: 0,
+			total: 50,
+			label: 'Committing',
+			step: null,
+			fraction: 0,
+		})
 
 		reporter.nextStep()
 		reporter.nextStep()
@@ -177,7 +202,13 @@ describe('createProgressReporter — nested plans (composable, no clobber)', () 
 		expect(state.progress).toBeNull()
 
 		reporter.plan({ steps: 7, label: 'Fresh' })
-		expect(state.progress).toEqual({ current: 0, total: 7, label: 'Fresh', step: null })
+		expect(state.progress).toEqual({
+			current: 0,
+			total: 7,
+			label: 'Fresh',
+			step: null,
+			fraction: 0,
+		})
 	})
 })
 
