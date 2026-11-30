@@ -855,6 +855,7 @@ PerfSpan {
 PlanInput {
   label?: string | undefined
   steps: number
+  weights?: readonly number[] | undefined
 }
 
 ProgressReporter {
