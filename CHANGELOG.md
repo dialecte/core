@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-30
+
+Core 0.18.0: beforeCommit hands reports back to prepare, and DocumentProgress gains a whole-stack fraction with weighted plan steps. Storage kinds 19: every package that pins core moves together.
+
+### Added
+
+- `DocumentProgress.fraction`: the share of the whole plan stack done, 0..1, so one bar shows every nested plan (a body plan, a weighted phase plan inside it, the op plans inside a phase, the commit). Each nested plan fills the step of its parent it runs in. The fraction never goes down while plans step and end normally; a plan cut by a throw gives its share back.
+- `PlanInput.weights`: one weight per step (each finite and not negative, with a finite sum above 0), the share of the plan's `fraction` a step fills; without it every step weighs 1. `plan()` throws on weights that break this rule.
+- `document.prepare(fn, { reports: true })` hands the `beforeCommit` hook a `reportToCaller`: what the hook reports is on `prepared.reports`, read with `readHookReport({ reports, key })` for a key the dialecte builds with `defineHookReport`. A preview reads what the commit's hook computed without running it a second time; `prepared.commit()` does not run the hook again, so it commits exactly what the reports describe. A plain `prepare` and every `transaction` hand the hook nothing.
+
+### Changed
+
+- **Breaking** - `DocumentProgress` has a required `fraction`: code that builds a `DocumentProgress` value itself (a wrapper, a test fake, a recorded progress expectation compared with `toEqual`) adds one.
+- **Breaking** - `PreparedTransaction` has a required `reports`: code that builds a `PreparedTransaction` itself (a wrapper, a test fake) adds one, an empty `Map` when it reports nothing.
+- **Breaking** for library copies: `STORAGE_KINDS_VERSION` is 19 (0.17.1: 18): the shared shape gained `TransactionHooks.beforeCommit`'s `reportToCaller` and `PlanInput.weights`, so a copy of the library at another version finds no storage kind registered by this one (`PROJECT_STORAGE_NOT_REGISTERED`). Stored data is unchanged: existing projects open as they are. Every package of an app must resolve the same core version: upgrade every package that pins core together.
+
 ## [0.17.1] - 2026-11-27
 
 Core 0.17.1: the IndexedDB store no longer fails reads or writes with PrematureCommitError under load.
