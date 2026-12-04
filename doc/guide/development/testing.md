@@ -380,7 +380,8 @@ function createXmlSchemaAssertions(params: {
 	definition: AnyDefinition
 	types: AnyTypes // the TYPES generated beside DEFINITION
 	namespaces: Record<string, Namespace>
-	schemaName?: string // names the schema in messages ("not valid SCL"); default 'XML'
+	schemaName?: string // names the schema in messages ("not valid TestDialecte"); default 'XML'
+	wildcardHolders?: readonly WildcardHolder[] // the dialecte config's holders; none by default
 }): {
 	assertValidXml(params: { xml: string; label?: string; requireComplete?: boolean }): void
 	assertValidXmlTestCases(params: {
@@ -392,6 +393,8 @@ function createXmlSchemaAssertions(params: {
 ### assertValidXml
 
 Throws with every violation found, each tagged `[namespace]` / `[containment]` / `[attribute]` / `[required]`. Elements unknown to the schema are skipped (bespoke content under a transparent `Private`), as is any element in a namespace the dialecte does not declare - even when its local name collides with a schema element. An element in **no** namespace is not foreign - it is a schema element that forgot its namespace, and stays validated.
+
+A schema element sits only under a parent its definition lists in that element's namespace, even where a wildcard of the parent admits the namespace (`[containment]`), unless the parent is one of `wildcardHolders` (see [Wildcard holders](/api/dialecte#wildcard-holders)). `createTestHelpers` passes the default config's holders.
 
 Attributes are checked in every namespace, against the declaration that applies to the element under its parent and the type it names with `xsi:type`:
 

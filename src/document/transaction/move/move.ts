@@ -87,9 +87,10 @@ export async function stageMove<
 }
 
 /**
- * The new parent's definition must admit the moved tag - declared as a child, or in a namespace one of its wildcards
- * admits (`##other` admits none of its own) - and hold fewer children of that tag than it may: the moved record is
- * not counted when it stays under that parent.
+ * The new parent's definition must admit the moved element (`isChildAdmitted`: declared in its namespace; a tag the
+ * definition knows only under the parents it lists or a wildcard holder; unknown content where a wildcard admits its
+ * namespace) and hold fewer children of that tag than it may: the moved record is not counted when it stays under
+ * that parent.
  */
 function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	context: Context<GenericConfig>
@@ -105,7 +106,9 @@ function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	const admitted =
 		definition !== undefined &&
 		isChildAdmitted({
+			dialecteConfig: context.dialecteConfig,
 			definition,
+			parent: newParent,
 			tagName: record.tagName,
 			namespaceUri: record.namespace.uri,
 		})

@@ -144,7 +144,7 @@ describe('createXmlSchemaAssertions › assertValidXml', () => {
 			expect(message).toContain('[namespace] <b:Leaf>: is in urn:b')
 		})
 
-		it('accepts it in any namespace where a wildcard alone holds it', () => {
+		it('refuses it in any namespace where a wildcard alone holds it: a known tag sits only under a parent that lists it', () => {
 			const { assertValidXml: assertValidUnderWildcard } = createXmlSchemaAssertions({
 				definition: {
 					Open: {
@@ -174,9 +174,10 @@ describe('createXmlSchemaAssertions › assertValidXml', () => {
 					<b:Leaf />
 				</Open>
 			`
-			expect(() =>
+			const message = captureErrorMessage(() =>
 				assertValidUnderWildcard({ xml, label: 'snippet', requireComplete: false }),
-			).not.toThrow()
+			)
+			expect(message).toContain('[containment] <Leaf> is not a valid child of <Open>')
 		})
 
 		it('rejects it in the namespace of a way its parent does not hold', () => {

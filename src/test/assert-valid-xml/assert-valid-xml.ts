@@ -16,6 +16,7 @@ import type { XmlAttribute } from '../xml'
 import type {
 	AssertValidXmlParams,
 	AssertValidXmlTestCasesParams,
+	CheckedParent,
 	CollectAttributeViolationsParams,
 	CollectElementViolationsParams,
 	CreateXmlSchemaAssertionsParams,
@@ -45,11 +46,12 @@ import type { AnyAttribute, ResolvedDefinition } from '@/types'
  * @intent validate an exported XML file against the schema in a test, check exported XML against the XSD structure (namespaces, allowed children, known and required attributes), assert in a test that a document is structurally valid for its schema
  */
 export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParams) {
-	const { definition, types, namespaces, schemaName = 'XML' } = params
+	const { definition, types, namespaces, schemaName = 'XML', wildcardHolders } = params
 	const dialecteConfig = {
 		definition,
 		types,
 		namespaces,
+		wildcardHolders,
 	}
 	const knownNamespaceUris: readonly string[] = Object.values(namespaces).map(
 		(namespace) => namespace.uri,
@@ -113,14 +115,17 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 	}
 
 	function isAllowedChild(params: {
+		parent: CheckedParent
 		parentDefinition: ResolvedDefinition
 		childLocalName: string
 		childNamespaceUri: string
 	}): boolean {
-		const { parentDefinition, childLocalName, childNamespaceUri } = params
+		const { parent, parentDefinition, childLocalName, childNamespaceUri } = params
 		if (childLocalName in parentDefinition.children.details) return true
 		return isChildAdmitted({
+			dialecteConfig,
 			definition: parentDefinition,
+			parent: parent.admitting,
 			tagName: childLocalName,
 			namespaceUri: childNamespaceUri,
 		})
@@ -231,6 +236,7 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 		if (
 			parent?.definition &&
 			!isAllowedChild({
+				parent,
 				parentDefinition: parent.definition,
 				childLocalName: localName,
 				childNamespaceUri: element.namespaceUri,
@@ -250,12 +256,20 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 			? collectAttributeViolations({ element, elementDefinition, requireComplete })
 			: []
 
+		const asParent: CheckedParent = {
+			localName,
+			admitting: {
+				tagName: localName,
+				namespace: { prefix: '', uri: element.namespaceUri },
+				attributes: element.attrs.map((attribute) => ({
+					name: storedAttributeName(attribute),
+					value: attribute.value,
+				})),
+			},
+			definition: elementDefinition,
+		}
 		const childViolations = childElements.flatMap((child) =>
-			collectElementViolations({
-				element: child,
-				parent: { localName, definition: elementDefinition },
-				requireComplete,
-			}),
+			collectElementViolations({ element: child, parent: asParent, requireComplete }),
 		)
 		return [...violations, ...attributeViolations, ...childViolations]
 	}

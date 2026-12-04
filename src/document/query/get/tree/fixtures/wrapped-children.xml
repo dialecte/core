@@ -8,9 +8,9 @@
 			<AAA_2 dev:db-id="aaa2" aAAA_2="v" />
 		</AA_1>
 		<AA_2 dev:db-id="aa2" aAA_2="v">
-			<AAA_3 dev:db-id="aaa3">
+			<ext:AAA_3 dev:db-id="aaa3">
 				<AAAA_2 dev:db-id="aaaa2" aAAAA_2="v" />
-			</AAA_3>
+			</ext:AAA_3>
 		</AA_2>
 	</A>
 	<A dev:db-id="a2" aA="v">

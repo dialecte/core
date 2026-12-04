@@ -818,7 +818,7 @@
 				"set up a dialecte package's tests",
 				"check fixtures against the schema"
 			],
-			"declaredAt": "src/test/create-test-helpers.ts:41"
+			"declaredAt": "src/test/create-test-helpers.ts:42"
 		},
 		{
 			"path": "@dialecte/core/test.createTestProject",
@@ -894,7 +894,7 @@
 				"check exported XML against the XSD structure (namespaces, allowed children, known and required attributes)",
 				"assert in a test that a document is structurally valid for its schema"
 			],
-			"declaredAt": "src/test/assert-valid-xml/assert-valid-xml.ts:47"
+			"declaredAt": "src/test/assert-valid-xml/assert-valid-xml.ts:48"
 		},
 		{
 			"path": "@dialecte/core/test.expectExposed",

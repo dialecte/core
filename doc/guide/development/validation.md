@@ -114,7 +114,7 @@ const issue = await doc.query.validate.value({
 | case                                                                                       | error                                |
 | ------------------------------------------------------------------------------------------ | ------------------------------------ |
 | the parent is not found                                                                    | `ELEMENT_NOT_FOUND` (`D2001`)        |
-| the parent cannot hold `tagName`                                                           | `INVALID_PARENT_CHILD` (`D3001`)     |
+| the parent cannot hold `tagName` (a known tag outside its listed parents, holders aside)   | `INVALID_PARENT_CHILD` (`D3001`)     |
 | the child declares no such attribute and no wildcard admits it                             | `INVALID_ATTRIBUTE` (`D3002`)        |
 | the object form names a prefixed local name (its canonical form aside)                     | `PREFIXED_ATTRIBUTE_NAME` (`D3007`)  |
 | the key's prefix, or the object form's namespace key, is one the dialecte does not declare | `UNKNOWN_NAMESPACE_PREFIX` (`D3006`) |

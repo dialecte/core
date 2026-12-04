@@ -27,6 +27,7 @@ function createSchemaAssertions(params: CreateSchemaAssertionsParams): XmlSchema
 		types: config.types,
 		namespaces: config.namespaces,
 		schemaName,
+		wildcardHolders: config.wildcardHolders,
 	})
 }
 

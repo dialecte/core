@@ -1,23 +1,42 @@
 import { describe, expect } from 'vitest'
 
+import { defineDialecte } from '@/dialecte'
 import { toDialecteError } from '@/errors'
 import { CUSTOM_RECORD_ID_ATTRIBUTE } from '@/helpers'
 import {
-	runTestCases,
+	createTestRunner,
+	TEST_CONFIG_KEY,
+	TEST_DIALECTE_CONFIG,
 	XMLNS_DEFAULT_NAMESPACE,
 	XMLNS_DEV_NAMESPACE,
 	XMLNS_EXT_NAMESPACE,
 } from '@/test'
 
 import type { AnyRef } from '@/document'
-import type { ActParams, BaseXmlTestCase, TestCases, TestDialecteConfig } from '@/test'
+import type { ActParams, BaseXmlTestCase, TestCases } from '@/test'
 
 const id = CUSTOM_RECORD_ID_ATTRIBUTE
 const ns = `${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE} ${XMLNS_EXT_NAMESPACE}`
 
 /**
+ * The test dialecte with DDD_2 (anyType) a wildcard holder of the default namespace: a DDD_2 holds a DDD_2, so the
+ * chains below can nest one tag in itself.
+ */
+const ANY_CHILD_CONFIG = {
+	...TEST_DIALECTE_CONFIG,
+	wildcardHolders: [{ tagName: 'DDD_2', namespace: TEST_DIALECTE_CONFIG.namespaces.default }],
+} as const
+const ANY_CHILD_DIALECTE = defineDialecte({
+	id: 'core/test-move-refusals',
+	version: '0.0.0',
+	configs: { [TEST_CONFIG_KEY]: ANY_CHILD_CONFIG },
+	defaultConfigKey: TEST_CONFIG_KEY,
+})
+const runTestCases = createTestRunner({ dialecte: ANY_CHILD_DIALECTE })
+
+/**
  * p1 holds k1 (AAA_1 with the leaf kc), m (AAA_2) and s1 (AAA_3); p2 holds k2 (AAA_1, at most one), u and u2 (AAA_2, at
- * most two) and t1 (AAA_3). Under D, x holds y which holds z, three DDD_2 (anyType: any child).
+ * most two) and t1 (AAA_3). Under D, x holds y which holds z, three DDD_2 (anyType, a holder of the default namespace).
  */
 const refusalSource = /* xml */ `
 	<Root ${ns}>
@@ -67,7 +86,7 @@ const ref = {
 	z: { tagName: 'DDD_2', id: 'z' },
 } as const satisfies Record<string, AnyRef>
 
-type Source = ActParams<TestDialecteConfig, BaseXmlTestCase>['source']
+type Source = ActParams<typeof ANY_CHILD_CONFIG, BaseXmlTestCase>['source']
 type Tx = Parameters<Parameters<Source['transaction']>[0]>[0]
 type Placement = { moved: AnyRef; parent: AnyRef; before?: AnyRef }
 type MoveCall = (params: { tx: Tx; placement: Placement }) => Promise<unknown>
