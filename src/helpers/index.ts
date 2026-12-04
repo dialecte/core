@@ -11,3 +11,10 @@ export type * from './read-attributes.types'
 export * from './evaluate-expectations'
 export type * from './evaluate-expectations.types'
 export * from './hook-reports'
+export * from './tag-family'
+export type {
+	TagFamily,
+	TagFamilyConfig,
+	ReadTagFamilyParams,
+	LandingTagParams,
+} from './tag-family.types'
