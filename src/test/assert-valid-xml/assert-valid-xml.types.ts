@@ -1,5 +1,6 @@
 import type { XmlElement } from '../xml'
 import type { AnyDefinition, AnyDialecteConfig, AnyTypes, ResolvedDefinition } from '@/types'
+import type { AdmittingParent } from '@/utils/is-child-admitted.types'
 
 /** One XML string to validate, how it is named in the messages and how strict the validation is. */
 export type AssertValidXmlParams = {
@@ -21,14 +22,26 @@ export type CreateXmlSchemaAssertionsParams = {
 	types: AnyTypes
 	/** The dialecte's declared namespaces; their URIs form the "known" set. */
 	namespaces: AnyDialecteConfig['namespaces']
-	/** Names the schema in violation messages ("not valid SCL"). Default `'XML'`. */
+	/** Names the schema in violation messages ("not valid TestDialecte"). Default `'XML'`. */
 	schemaName?: string
+	/** The dialecte's wildcard holders (its config's `wildcardHolders`); none by default. */
+	wildcardHolders?: AnyDialecteConfig['wildcardHolders']
+}
+
+/**
+ * A parent element as the containment check reads it: its local name, its definition and, built once for all its
+ * children, the view the admission rule takes (its namespace and attributes by stored name).
+ */
+export type CheckedParent = {
+	localName: string
+	admitting: AdmittingParent
+	definition: ResolvedDefinition | undefined
 }
 
 export type CollectElementViolationsParams = {
 	element: XmlElement
 	/** The parent element's definition as it applies there; `undefined` at the root or under a foreign element. */
-	parent: { localName: string; definition: ResolvedDefinition | undefined } | undefined
+	parent: CheckedParent | undefined
 	requireComplete: boolean
 }
 

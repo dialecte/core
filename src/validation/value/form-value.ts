@@ -13,6 +13,7 @@ import { admittedXsiTypes, isXsiTypeAdmitted, resolveDefinition } from '@/utils/
 
 import type {
 	FormValueAttribute,
+	FormValueConfig,
 	FormValueParams,
 	FormValueParent,
 	FormValueTarget,
@@ -139,16 +140,20 @@ function typedOrUnjudged(type: DataType | undefined): FormValueTarget {
 	return type === undefined ? UNJUDGED : { kind: 'datatype', type }
 }
 
-/** Refuse a child the parent's declaration cannot hold (a wildcard holds only what its namespaces admit). */
+/**
+ * Refuse a child the parent's declaration cannot hold: a known tag outside its listed parents (holders aside), or
+ * unknown content no wildcard admits.
+ */
 function assertHeld(params: {
-	dialecteConfig: DefinitionConfig
+	dialecteConfig: FormValueConfig
 	parent: FormValueParent
 	parentDefinition: ResolvedDefinition | undefined
 	tagName: string
 }): void {
 	const { dialecteConfig, parent, parentDefinition, tagName } = params
 	if (parentDefinition === undefined) return
-	if (isChildAdmittedByName({ definition: parentDefinition, tagName, dialecteConfig })) return
+	if (isChildAdmittedByName({ definition: parentDefinition, parent, tagName, dialecteConfig }))
+		return
 	throwDialecteError('INVALID_PARENT_CHILD', {
 		detail: `'${parent.tagName}' cannot hold '${tagName}'.`,
 		ref: { tagName: parent.tagName, id: parent.id },

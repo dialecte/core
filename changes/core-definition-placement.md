@@ -1,0 +1,12 @@
+### Changed
+
+- **Breaking** - `tx.move`, `validate.value` and `createXmlSchemaAssertions` refuse a tag the definition knows (its local name declared in that namespace, by its tag level or one of its declarations) under a parent that does not declare it, even where a wildcard of the parent admits its namespace: `INVALID_PARENT_CHILD` (containment for the schema assertions). A wildcard admits only content the definition does not know. This covers every wildcard: `##other`, a namespace list, `##any` and anyType (`##any` and anyType both read as `notNamespace: []`).
+- **Breaking** - in `tx.move` and `createXmlSchemaAssertions`, a tag the parent declares is admitted only in a namespace the parent holds it in: a tag declared in another namespace (a twin) or a same-name element of a namespace the definition does not declare it in is no longer admitted by its name. `validate.value` takes no child namespace and still admits a tag the parent declares by its name.
+- **Breaking** - same-namespace placement changes only where a wildcard admits the parent's own namespace: under `##any`, anyType or a namespace list naming it, a known same-namespace tag the parent does not declare is now refused (unknown same-namespace content stays admitted). Under `##other` nothing changes: it already refused them.
+- **Breaking** for library copies: `STORAGE_KINDS_VERSION` is 20 (0.19.0: 19): the shared shape gained the dialecte config's `wildcardHolders`, so a copy of the library at another version finds no storage kind registered by this one (`PROJECT_STORAGE_NOT_REGISTERED`). Stored data is unchanged: existing projects open as they are. Every package of an app must resolve the same core version.
+- Migration: put every known element under a parent its definition lists, or declare the parent a wildcard holder (below). Import does not check placement: that belongs to document validation.
+
+### Added
+
+- `wildcardHolders` on the dialecte config, type `WildcardHolder`: a parent tag that holds, through its own wildcard, the known elements of one namespace outside their listed parents, optionally only while one of its attributes has a given value (`{ tagName: 'CC_2', namespace: ext, when: { attribute: 'bCC_2', value: 'h' } }`). The attribute is named as the definition keys it and its stored value is compared (a schema default does not count); the parent must be in a namespace the definition declares its tag in. None by default.
+- `createXmlSchemaAssertions({ wildcardHolders })`: optional; `createTestHelpers` passes the config's.
