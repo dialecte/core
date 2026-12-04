@@ -7,6 +7,7 @@ import {
 
 import { XSI_NAMESPACE } from '@/helpers/constant'
 import { isNamespaceAllowedByWildcard, resolveDefinition } from '@/utils'
+import { isChildAdmitted } from '@/utils/is-child-admitted'
 import { BYTE_ORDER_MARK } from '@/utils/xml-characters.constants'
 import { trimXmlWhitespace } from '@/utils/xml-whitespace'
 import { canonicalXsiType } from '@/utils/xsi-type'
@@ -114,12 +115,15 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 	function isAllowedChild(params: {
 		parentDefinition: ResolvedDefinition
 		childLocalName: string
+		childNamespaceUri: string
 	}): boolean {
-		const { parentDefinition, childLocalName } = params
-		const children = parentDefinition.children
-		if (children.any === true) return true
-		if (children.sequence.includes(childLocalName)) return true
-		return childLocalName in children.details
+		const { parentDefinition, childLocalName, childNamespaceUri } = params
+		if (childLocalName in parentDefinition.children.details) return true
+		return isChildAdmitted({
+			definition: parentDefinition,
+			tagName: childLocalName,
+			namespaceUri: childNamespaceUri,
+		})
 	}
 
 	/** Attribute names the element may carry, per the schema (sequence ∪ detail keys). */
@@ -226,7 +230,11 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 		// 2. containment, by what the parent holds as it applies there
 		if (
 			parent?.definition &&
-			!isAllowedChild({ parentDefinition: parent.definition, childLocalName: localName })
+			!isAllowedChild({
+				parentDefinition: parent.definition,
+				childLocalName: localName,
+				childNamespaceUri: element.namespaceUri,
+			})
 		) {
 			violations.push(`[containment] <${localName}> is not a valid child of <${parent.localName}>`)
 		}

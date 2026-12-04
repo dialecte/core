@@ -161,18 +161,20 @@ parent. Reads inside the transaction see the new tree, and undo restores the par
 
 **Refused**, with nothing staged:
 
-| Case                                                                                        | Key                       |
-| ------------------------------------------------------------------------------------------- | ------------------------- |
-| the element or the new parent not found, or deleted earlier in the transaction              | `ELEMENT_NOT_FOUND`       |
-| the root element                                                                            | `PROTECTED_ROOT`          |
-| a new parent whose definition does not hold the element's tag (a wildcard parent holds any) | `INVALID_PARENT_CHILD`    |
-| a new parent already holding as many children of that tag as it may                         | `MAX_OCCURRENCES_REACHED` |
-| a new parent that is the element or one of its descendants                                  | `MOVE_INTO_OWN_SUBTREE`   |
-| a `before` that is no child of the new parent with the element's tag                        | `MOVE_BEFORE_NOT_SIBLING` |
+| Case                                                                                                           | Key                       |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| the element or the new parent not found, or deleted earlier in the transaction                                 | `ELEMENT_NOT_FOUND`       |
+| the root element                                                                                               | `PROTECTED_ROOT`          |
+| a new parent whose definition does not admit the element's tag (declared, or in a namespace a wildcard admits) | `INVALID_PARENT_CHILD`    |
+| a new parent already holding as many children of that tag as it may                                            | `MAX_OCCURRENCES_REACHED` |
+| a new parent that is the element or one of its descendants                                                     | `MOVE_INTO_OWN_SUBTREE`   |
+| a `before` that is no child of the new parent with the element's tag                                           | `MOVE_BEFORE_NOT_SIBLING` |
 
 The types refuse a new parent whose tag may not hold the element's tag, and a `before` of another tag. A required child
-leaving its old parent is not refused, as with `delete`. Core checks the tag only: it does not check a wildcard's
-namespace constraints, nor the moved element's own declaration under its new parent; a dialecte checks those.
+leaving its old parent is not refused, as with `delete`. Core checks the tag and, for a tag only a wildcard admits, the
+element's namespace against the wildcard's (`##other` admits no namespace of the parent's own: an undeclared
+same-namespace tag is refused). It does not check the moved element's own declaration under its new parent; a dialecte
+checks that.
 
 `move` calls no hook and follows no reference: core is identity-agnostic. A dialecte that keeps references, paths or
 derived names in sync detects the moved elements at its commit (an updated record whose parent changed) and updates

@@ -868,7 +868,7 @@
 				"check exported XML against the XSD structure (namespaces, allowed children, known and required attributes)",
 				"assert in a test that a document is structurally valid for its schema"
 			],
-			"declaredAt": "src/test/assert-valid-xml/assert-valid-xml.ts:46"
+			"declaredAt": "src/test/assert-valid-xml/assert-valid-xml.ts:47"
 		},
 		{
 			"path": "@dialecte/core/test.expectExposed",

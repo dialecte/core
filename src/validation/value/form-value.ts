@@ -5,6 +5,7 @@ import { normalizeWhiteSpace } from './whitespace'
 import { throwDialecteError } from '@/errors'
 import { readAttributeInput } from '@/helpers/attribute-input'
 import { XSD_NAMESPACE_URI, XSI_NAMESPACE } from '@/helpers/constant'
+import { isChildAdmittedByName } from '@/utils/is-child-admitted'
 import { isNamespaceAllowedByWildcard } from '@/utils/namespaces'
 import { storedNamespaceLookup } from '@/utils/qname-value'
 import { qualifiedNameOf } from '@/utils/qualified-name'
@@ -107,7 +108,7 @@ function childDefinition(params: FormValueParams): {
 				? []
 				: [{ name: XSI_TYPE_ATTRIBUTE, value: xsiType, namespace: XSI_NAMESPACE }],
 	}
-	assertHeld({ parent, parentDefinition, tagName })
+	assertHeld({ dialecteConfig, parent, parentDefinition, tagName })
 	const definition = resolveDefinition({ dialecteConfig, record: child, parentDefinition })
 	return { child, parentDefinition, definition }
 }
@@ -138,15 +139,16 @@ function typedOrUnjudged(type: DataType | undefined): FormValueTarget {
 	return type === undefined ? UNJUDGED : { kind: 'datatype', type }
 }
 
-/** Refuse a child the parent's declaration cannot hold (a wildcard holds any). */
+/** Refuse a child the parent's declaration cannot hold (a wildcard holds only what its namespaces admit). */
 function assertHeld(params: {
+	dialecteConfig: DefinitionConfig
 	parent: FormValueParent
 	parentDefinition: ResolvedDefinition | undefined
 	tagName: string
 }): void {
-	const { parent, parentDefinition, tagName } = params
-	if (parentDefinition === undefined || parentDefinition.children.any) return
-	if (parentDefinition.children.sequence.includes(tagName)) return
+	const { dialecteConfig, parent, parentDefinition, tagName } = params
+	if (parentDefinition === undefined) return
+	if (isChildAdmittedByName({ definition: parentDefinition, tagName, dialecteConfig })) return
 	throwDialecteError('INVALID_PARENT_CHILD', {
 		detail: `'${parent.tagName}' cannot hold '${tagName}'.`,
 		ref: { tagName: parent.tagName, id: parent.id },
