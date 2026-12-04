@@ -3,6 +3,7 @@ import { stageOperations } from '../stage-operations'
 import { findAncestors, getRecord, getRecords } from '@/document'
 import { toRawRecord, toRef } from '@/helpers'
 import { childOccurrences, invariant, resolveDefinition } from '@/utils'
+import { isChildAdmitted } from '@/utils/is-child-admitted'
 
 import type { AnyRefOf } from './move.types'
 import type { Context, Ref } from '@/document'
@@ -86,8 +87,9 @@ export async function stageMove<
 }
 
 /**
- * The new parent's definition must hold the moved tag (a wildcard parent admits any tag), and hold fewer children of
- * that tag than it may: the moved record is not counted when it stays under that parent.
+ * The new parent's definition must admit the moved tag - declared as a child, or in a namespace one of its wildcards
+ * admits (`##other` admits none of its own) - and hold fewer children of that tag than it may: the moved record is
+ * not counted when it stays under that parent.
  */
 function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	context: Context<GenericConfig>
@@ -102,7 +104,11 @@ function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	})
 	const admitted =
 		definition !== undefined &&
-		(definition.children.any === true || definition.children.sequence.includes(record.tagName))
+		isChildAdmitted({
+			definition,
+			tagName: record.tagName,
+			namespaceUri: record.namespace.uri,
+		})
 	invariant(admitted, {
 		detail: `${newParent.tagName} may not hold ${record.tagName}`,
 		key: 'INVALID_PARENT_CHILD',
