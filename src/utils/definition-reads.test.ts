@@ -12,6 +12,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
 		'the namespace an attribute name is declared in - one wherever it appears',
 	'/src/document/query/find/descendant/find-descendants-of-each.ts':
 		'whether a tag may hold xs:any content, decided on a child ref before it is read: the tag level, the union of its declarations',
+	'/src/helpers/tag-family.ts':
+		'the attribute names and the wildcard flag of a tag, to compare tags with one another: no record, so no parent to resolve under',
 }
 
 const SOURCES = import.meta.glob<string>(['/src/**/*.ts', '!/src/**/*.test.ts', '!/src/test/**'], {

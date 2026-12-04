@@ -725,7 +725,7 @@ Root
 └── C                     (same pattern: CC -> CCC -> CCCC)
 ```
 
-**121 elements** total: 1 Root + 3 branches × (1 + 3 + 9 + 27) per branch.
+**121 elements** in branches A, B and C: 1 Root + 3 branches × (1 + 3 + 9 + 27) per branch. Branches D, E and F (nested twins) add their own; see `src/test/README.md`.
 
 ### Naming convention
 

@@ -672,6 +672,94 @@ export type AttributesEE_2 = {
 	'ext:cEE_2'?: string
 }
 
+export type AttributesF = {
+	aF: string
+	bF?: string
+}
+
+export type AttributesFA_1 = {
+	aFA_1: string
+	bFA_1?: string
+}
+
+export type AttributesFA_2 = {
+	aFA_1: string
+	aFA_2?: string
+	bFA_1?: string
+}
+
+export type AttributesFB_1 = {
+	aFB_1: string
+}
+
+export type AttributesFB_2 = {
+	aFB_2: string
+}
+
+export type AttributesFC_1 = {
+	aFC_1: string
+}
+
+export type AttributesFC_2 = {
+	aFC_1: string
+	aFC_2?: string
+}
+
+export type AttributesFD_1 = {
+	aFD_1: string
+}
+
+export type AttributesFD_2 = {
+	aFD_1: string
+	aFD_2?: string
+}
+
+export type AttributesFE_1 = {
+	aFE_1: string
+}
+
+export type AttributesFE_2 = {
+	aFE_1: string
+	aFE_2?: string
+}
+
+export type AttributesFG_1 = {
+	aFG_1: string
+}
+
+export type AttributesFG_2 = {
+	aFG_1: string
+	aFG_2?: string
+}
+
+export type AttributesFH_2 = {
+	aFG_1: string
+	aFH_2?: string
+}
+
+export type AttributesFI_1 = {
+	aFI_1: string
+}
+
+export type AttributesFI_2 = {
+	aFI_1: string
+	aFI_2?: string
+	aFJ_1?: string
+}
+
+export type AttributesFJ_1 = {
+	aFJ_1: string
+}
+
+export type AttributesFZ_1 = {
+	aFZ_1: string
+	bFZ_1?: string
+}
+
+export type AttributesFZ_2 = {
+	aFZ_2: string
+}
+
 export type AttributesRoot = {
 	'ext:root'?: string
 	root?: string
@@ -718,6 +806,25 @@ export type AttributesMap = {
 	E: AttributesE
 	EE_1: AttributesEE_1
 	EE_2: AttributesEE_2
+	F: AttributesF
+	FA_1: AttributesFA_1
+	FA_2: AttributesFA_2
+	FB_1: AttributesFB_1
+	FB_2: AttributesFB_2
+	FC_1: AttributesFC_1
+	FC_2: AttributesFC_2
+	FD_1: AttributesFD_1
+	FD_2: AttributesFD_2
+	FE_1: AttributesFE_1
+	FE_2: AttributesFE_2
+	FG_1: AttributesFG_1
+	FG_2: AttributesFG_2
+	FH_2: AttributesFH_2
+	FI_1: AttributesFI_1
+	FI_2: AttributesFI_2
+	FJ_1: AttributesFJ_1
+	FZ_1: AttributesFZ_1
+	FZ_2: AttributesFZ_2
 	Root: AttributesRoot
 }
 
@@ -851,12 +958,90 @@ export type AttributesByParent = {
 		EE_1: AttributesEE_1
 		EE_2: AttributesEE_2
 	}
+	F: {
+		FA_1: AttributesFA_1
+		FB_1: AttributesFB_1
+		FC_1: AttributesFC_1
+		FD_1: AttributesFD_1
+		FD_2: AttributesFD_2
+		FE_1: AttributesFE_1
+		FG_1: AttributesFG_1
+		FI_1: AttributesFI_1
+		FJ_1: AttributesFJ_1
+	}
+	FA_1: {
+		FA_2: AttributesFA_2
+		FZ_1: AttributesFZ_1
+	}
+	FA_2: {
+		FA_2: AttributesFA_2
+		FZ_1: AttributesFZ_1
+	}
+	FB_1: {
+		FB_2: AttributesFB_2
+		FZ_1: AttributesFZ_1
+	}
+	FB_2: {
+		FB_2: AttributesFB_2
+		FZ_1: AttributesFZ_1
+	}
+	FC_1: {
+		FC_2: AttributesFC_2
+		FZ_1: AttributesFZ_1
+	}
+	FC_2: {
+		FC_2: AttributesFC_2
+		FZ_1: AttributesFZ_1
+		FZ_2: AttributesFZ_2
+	}
+	FD_1: {
+		FZ_1: AttributesFZ_1
+	}
+	FD_2: {
+		FZ_1: AttributesFZ_1
+	}
+	FE_1: {
+		FE_2: AttributesFE_2
+		FZ_1: AttributesFZ_1
+	}
+	FE_2: {
+		FE_2: AttributesFE_2
+		FZ_1: AttributesFZ_1
+	}
+	FG_1: {
+		FG_2: AttributesFG_2
+		FH_2: AttributesFH_2
+		FZ_1: AttributesFZ_1
+	}
+	FG_2: {
+		FG_2: AttributesFG_2
+		FH_2: AttributesFH_2
+		FZ_1: AttributesFZ_1
+	}
+	FH_2: {
+		FG_2: AttributesFG_2
+		FH_2: AttributesFH_2
+		FZ_1: AttributesFZ_1
+	}
+	FI_1: {
+		FI_2: AttributesFI_2
+		FZ_1: AttributesFZ_1
+	}
+	FI_2: {
+		FI_2: AttributesFI_2
+		FZ_1: AttributesFZ_1
+	}
+	FJ_1: {
+		FI_2: AttributesFI_2
+		FZ_1: AttributesFZ_1
+	}
 	Root: {
 		A: AttributesA
 		B: AttributesB
 		C: AttributesC
 		D: AttributesD
 		E: AttributesE
+		F: AttributesF
 	}
 }
 

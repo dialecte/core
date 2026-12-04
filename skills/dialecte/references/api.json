@@ -522,6 +522,20 @@
 			"declaredAt": "src/helpers/guard.ts:98"
 		},
 		{
+			"path": "@dialecte/core/helpers.landingTag",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "(params: LandingTagParams) => string | undefined",
+			"summary": "The tag a copied or moved tag lands as under a parent: `tagName` when the parent admits it; otherwise the one twin of `tagName` (nested or outer) the parent admits; `undefined` when there is none or several (ambiguous, never the first). \"Admits\" means a declared child of the parent: a tag admitted only through a wildcard gives `undefined`.",
+			"intents": [
+				"find the tag a pasted element lands as",
+				"a Function under a Function lands as a SubFunction",
+				"which tag does a paste become under a parent"
+			],
+			"declaredAt": "src/helpers/tag-family.ts:41"
+		},
+		{
 			"path": "@dialecte/core/helpers.mergeExtensions",
 			"root": "export",
 			"entry": "@dialecte/core/helpers",
@@ -573,6 +587,20 @@
 				"read the report of beforeCommit in a preview"
 			],
 			"declaredAt": "src/helpers/hook-reports.ts:22"
+		},
+		{
+			"path": "@dialecte/core/helpers.readTagFamily",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "(params: ReadTagFamilyParams) => TagFamily",
+			"summary": "The nested twins of a dialecte: an outer tag O and a nested tag N are twins when they have the same children (the same declared set and the same wildcard flag), N's parents include O and N, and O's attribute names are a subset of N's. Read from the definition alone; computed once per config.",
+			"intents": [
+				"find which tags are the same element nested in itself",
+				"find the twin of a tag from the definition"
+			],
+			"declaredAt": "src/helpers/tag-family.ts:24",
+			"example": "readTagFamily({ dialecteConfig }) // → { Function: ['SubFunction'], … }"
 		},
 		{
 			"path": "@dialecte/core/helpers.stripAttributes",
