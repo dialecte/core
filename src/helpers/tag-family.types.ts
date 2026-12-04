@@ -7,7 +7,7 @@ import type { AnyDialecteConfig } from '@/types'
 export type TagFamilyConfig = Pick<AnyDialecteConfig, 'children' | 'parents' | 'definition'>
 
 /**
- * Nested twins by outer tag: `{ Function: ['SubFunction'] }`. Only a tag that has a twin is a key; the nested tags follow
+ * Nested twins by outer tag: `{ FA_1: ['FA_2'] }`. Only a tag that has a twin is a key; the nested tags follow
  * the order of `children`.
  */
 export type TagFamily = Readonly<Record<string, readonly string[]>>

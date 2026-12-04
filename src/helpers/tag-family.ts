@@ -17,7 +17,7 @@ const indexByDefinition = new WeakMap<object, TagFamilyIndex>()
  * @intent find which tags are the same element nested in itself, find the twin of a tag from the definition
  *
  * @example
- * readTagFamily({ dialecteConfig }) // → { Function: ['SubFunction'], … }
+ * readTagFamily({ dialecteConfig }) // → { FA_1: ['FA_2'], … }
  *
  * @see {@link landingTag}
  */
@@ -30,11 +30,11 @@ export function readTagFamily(params: ReadTagFamilyParams): TagFamily {
  * `tagName` (nested or outer) the parent admits; `undefined` when there is none or several (ambiguous, never the first).
  * "Admits" means a declared child of the parent: a tag admitted only through a wildcard gives `undefined`.
  *
- * @intent find the tag a pasted element lands as, a Function under a Function lands as a SubFunction, which tag does a paste become under a parent
+ * @intent find the tag a pasted element lands as; an element nested in its own kind lands as its nested twin
  *
  * @example
- * landingTag({ dialecteConfig, tagName: 'Function', parentTagName: 'Function' }) // → 'SubFunction'
- * landingTag({ dialecteConfig, tagName: 'SubFunction', parentTagName: 'Bay' })   // → 'Function'
+ * landingTag({ dialecteConfig, tagName: 'FA_1', parentTagName: 'FA_1' }) // → 'FA_2'
+ * landingTag({ dialecteConfig, tagName: 'FA_2', parentTagName: 'F' })    // → 'FA_1'
  *
  * @see {@link readTagFamily}
  */

@@ -1,6 +1,6 @@
 ### Added
 
-- `readTagFamily` (`@dialecte/core/helpers`): the nested twins of a dialecte, read from its `children`, `parents` and `definition` alone: an outer tag and a nested tag with the same children, the nested tag admitted by both, and the outer tag's attribute names a subset of the nested one's (SCL: `Function` / `SubFunction`). Computed once per config.
+- `readTagFamily` (`@dialecte/core/helpers`): the nested twins of a dialecte, read from its `children`, `parents` and `definition` alone: an outer tag and a nested tag with the same children, the nested tag admitted by both, and the outer tag's attribute names a subset of the nested one's (`FA_1` / `FA_2` in the test schema). Computed once per config.
 - `landingTag` (`@dialecte/core/helpers`): the tag a copied or moved tag lands as under a parent: itself when the parent admits it, else the parent's single admitted twin (nested or outer), else `undefined`.
 - Types `TagFamily`, `TagFamilyConfig`, `ReadTagFamilyParams`, `LandingTagParams`.
 - Test schema branch F (nested twins and decoys).
