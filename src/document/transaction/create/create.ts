@@ -1,3 +1,4 @@
+import { assertChildAdmitted } from '../assert-child-admitted'
 import { stageOperation, stageOperations } from '../stage-operations'
 
 import { getRecord } from '@/document'
@@ -84,6 +85,14 @@ export async function stageAddChild<
 	})
 
 	assertChildRecordWritable({ dialecteConfig, record: childRecord, copiesStoredValues })
+	// an authored child goes only where its parent admits it; a clone copies stored records as they are
+	if (!copiesStoredValues)
+		assertChildAdmitted({
+			dialecteConfig,
+			parent: parentRecord,
+			tagName: childRecord.tagName,
+			namespaceUri: childRecord.namespace.uri,
+		})
 
 	stageOperation({
 		context,

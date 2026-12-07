@@ -210,7 +210,7 @@ export const ERROR_CATALOG = {
 		code: 'D3001',
 		message: 'Invalid parent-child relationship',
 		explanation: {
-			when: "`tx.move` was given a new parent whose definition does not hold the moved element's tag; a dialecte or app code raises it too when an element is placed under a parent the schema does not admit.",
+			when: '`tx.move` was given a new parent, or `tx.addChild` / `tx.ensureChild` a parent, whose definition does not admit the element; a dialecte or app code raises it too when an element is placed under a parent the schema does not admit.',
 			fix: "Read the parent's children in the definition (`query.getDefinition`) and place the element under an admitted parent.",
 			docs: `${CORE_DOCS_URL}/api/transaction#move`,
 		},
