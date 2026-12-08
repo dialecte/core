@@ -38,9 +38,16 @@ function uniqueName(): string {
 	return `sqlite-option-${crypto.randomUUID()}`
 }
 
-/** A document whose one A holds one AA_2 (it may hold 2). */
+/** A whole document whose one A holds its AA_1 and one AA_2 (it may hold 2). */
 function file(): File {
-	const xml = /* xml */ `<Root ${XMLNS_DEFAULT_NAMESPACE}><A aA="A"><AA_2 aAA_2="10" /></A></Root>`
+	const xml = /* xml */ `
+		<Root ${XMLNS_DEFAULT_NAMESPACE}>
+			<A aA="A">
+				<AA_1 aAA_1="aa1"><AAA_1 aAAA_1="aaa"><AAAA_1 aAAAA_1="leaf" /></AAA_1></AA_1>
+				<AA_2 aAA_2="10"><AAA_1 aAAA_1="bbb"><AAAA_1 aAAAA_1="leaf" /></AAA_1></AA_2>
+			</A>
+		</Root>
+	`
 	return new File([xml], 'source.xml', { type: 'text/xml' })
 }
 
@@ -130,7 +137,11 @@ describe('a project on sqlite storage', () => {
 			const { documentId } = await first.importFile(file())
 			const document = first.openDocument(documentId)
 			await document.transaction(async function addOne(tx) {
-				await tx.addChild({ tagName: 'A' }, { tagName: 'AA_2', attributes: { aAA_2: '50' } })
+				const aa2 = { id: crypto.randomUUID(), tagName: 'AA_2' } as const
+				const aaa1 = { id: crypto.randomUUID(), tagName: 'AAA_1' } as const
+				await tx.addChild({ tagName: 'A' }, { ...aa2, attributes: { aAA_2: '50' } })
+				await tx.addChild(aa2, { ...aaa1, attributes: { aAAA_1: 'ccc' } })
+				await tx.addChild(aaa1, { tagName: 'AAAA_1', attributes: { aAAAA_1: 'leaf' } })
 			})
 			await first.close()
 			const again = await openOnSqlite({ name })
