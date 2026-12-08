@@ -1,3 +1,4 @@
+import { assertBelowMaxOccurrences } from '../assert-below-max-occurrences'
 import { assertChildAdmitted } from '../assert-child-admitted'
 import { stageOperation, stageOperations } from '../stage-operations'
 
@@ -85,14 +86,13 @@ export async function stageAddChild<
 	})
 
 	assertChildRecordWritable({ dialecteConfig, record: childRecord, copiesStoredValues })
-	// an authored child goes only where its parent admits it; a clone copies stored records as they are
-	if (!copiesStoredValues)
-		assertChildAdmitted({
-			dialecteConfig,
-			parent: parentRecord,
-			tagName: childRecord.tagName,
-			namespaceUri: childRecord.namespace.uri,
-		})
+	// an authored child goes only where its parent admits it, and below its max as a declared child; a clone copies
+	// stored records as they are
+	if (!copiesStoredValues) {
+		const child = { tagName: childRecord.tagName, namespaceUri: childRecord.namespace.uri }
+		const definition = assertChildAdmitted({ dialecteConfig, parent: parentRecord, ...child })
+		await assertBelowMaxOccurrences({ context, definition, parent: parentRecord, child })
+	}
 
 	stageOperation({
 		context,

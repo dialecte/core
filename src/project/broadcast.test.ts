@@ -107,7 +107,7 @@ describe('Project BroadcastChannel', () => {
 
 		await doc.transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 
 		await vi.waitFor(function messageHeard() {
@@ -134,7 +134,7 @@ describe('Project BroadcastChannel', () => {
 		await other.getDocumentStatus(documentId)
 		await other.openDocument(documentId).transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 
 		await vi.waitFor(function commitHeard() {
@@ -157,7 +157,7 @@ describe('Project BroadcastChannel', () => {
 		const { documentId: otherDocumentId } = await other.importFile(file)
 		await other.openDocument(otherDocumentId).transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 		// nothing to wait for: a bounded wait, longer than a message takes on a loaded machine
 		await new Promise((resolve) => setTimeout(resolve, SILENCE_WAIT_MS))
@@ -227,7 +227,7 @@ describe('Project BroadcastChannel', () => {
 
 		await doc.transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 
 		await vi.waitFor(function commitHeard() {
@@ -251,7 +251,7 @@ describe('Project BroadcastChannel', () => {
 
 		await doc.transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 
 		// No channel round-trip needed: visible the moment the transaction resolves
@@ -271,7 +271,7 @@ describe('Project BroadcastChannel', () => {
 
 		await docA.transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 
 		expect(docB.state.lastUpdate).toBe(docA.state.lastUpdate)
@@ -303,7 +303,7 @@ describe('Project BroadcastChannel', () => {
 		await other.getDocumentStatus(firstId)
 		await other.openDocument(firstId).transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 		await other.close()
 
@@ -323,7 +323,7 @@ describe('Project BroadcastChannel', () => {
 
 		await doc.transaction(async (tx) => {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 
 		// A commit no longer schedules fire-and-forget store work via a self-echo,

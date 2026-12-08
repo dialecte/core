@@ -26,7 +26,7 @@ export function isChildAdmitted(params: {
 	namespaceUri: string
 }): boolean {
 	const { dialecteConfig, definition, parent, tagName, namespaceUri } = params
-	if (isHeldByParent({ dialecteConfig, definition, tagName, namespaceUri })) return true
+	if (isDeclaredChild({ dialecteConfig, definition, tagName, namespaceUri })) return true
 	const admittedByWildcard = wildcardsOf({ particle: definition.contentModel }).some((wildcard) =>
 		isNamespaceAllowedByWildcard({ wildcard, namespaceUri }),
 	)
@@ -63,9 +63,12 @@ export function isChildAdmittedByName(params: {
 
 /**
  * Whether the parent declares the tag in the child's namespace: among the namespaces it holds the tag in when it
- * declares the tag several ways, else among the tag's own.
+ * declares the tag several ways, else among the tag's own. Such a child is the parent's declared child; every other
+ * child it admits is wildcard content.
+ *
+ * @internal one declared-child rule for placement and the occurrence cap
  */
-function isHeldByParent(params: {
+export function isDeclaredChild(params: {
 	dialecteConfig: AdmittingConfig
 	definition: AdmittingDefinition
 	tagName: string

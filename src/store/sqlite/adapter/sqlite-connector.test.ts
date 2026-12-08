@@ -38,13 +38,10 @@ function uniqueName(): string {
 	return `sqlite-option-${crypto.randomUUID()}`
 }
 
-function file(params: { as: number }): File {
-	const children = Array.from({ length: params.as }, function childOf(_, index) {
-		return `<A aA="a${index}"/>`
-	}).join('')
-	return new File([`<Root ${XMLNS_DEFAULT_NAMESPACE}>${children}</Root>`], 'source.xml', {
-		type: 'text/xml',
-	})
+/** A document whose one A holds one AA_2 (it may hold 2). */
+function file(): File {
+	const xml = /* xml */ `<Root ${XMLNS_DEFAULT_NAMESPACE}><A aA="A"><AA_2 aAA_2="10" /></A></Root>`
+	return new File([xml], 'source.xml', { type: 'text/xml' })
 }
 
 /** A project of the test dialecte opened on `sqlite`: an open the store refuses fails the case on this assertion. */
@@ -71,13 +68,13 @@ function destroyWhenDone(params: { name: string }): void {
 	})
 }
 
-async function countAs(params: {
+async function countAa2s(params: {
 	project: Project<TestDialecteConfig>
 	documentId: string
 }): Promise<number> {
 	const records = await params.project
 		.openDocument(params.documentId)
-		.query.getRecordsByTagName('A')
+		.query.getRecordsByTagName('AA_2')
 	return records.length
 }
 
@@ -130,11 +127,10 @@ describe('a project on sqlite storage', () => {
 			const name = uniqueName()
 			destroyWhenDone({ name })
 			const first = await openProject({ name })
-			const { documentId } = await first.importFile(file({ as: 2 }))
+			const { documentId } = await first.importFile(file())
 			const document = first.openDocument(documentId)
 			await document.transaction(async function addOne(tx) {
-				const root = await tx.getRoot()
-				await tx.addChild(root, { tagName: 'A', attributes: { aA: 'added' } })
+				await tx.addChild({ tagName: 'A' }, { tagName: 'AA_2', attributes: { aAA_2: '50' } })
 			})
 			await first.close()
 			const again = await openOnSqlite({ name })
@@ -142,8 +138,8 @@ describe('a project on sqlite storage', () => {
 			expect(runsDirectly({ name, dialecteId: TEST_DIALECTE.id })).toBe(direct)
 			const againDocuments = await again.getDocuments()
 			expect(againDocuments).toHaveLength(1)
-			const recordCount = await countAs({ project: again, documentId })
-			expect(recordCount).toBe(3)
+			const recordCount = await countAa2s({ project: again, documentId })
+			expect(recordCount).toBe(2)
 			const againDocumentStatus = await again.getDocumentStatus(documentId)
 			expect(againDocumentStatus).toEqual({ live: true, ready: true })
 		})
@@ -156,10 +152,10 @@ describe('a project on sqlite storage', () => {
 		destroyWhenDone({ name })
 		const first = await openOnSqlite({ name })
 		const second = await openOnSqlite({ name })
-		const { documentId } = await first.importFile(file({ as: 1 }))
+		const { documentId } = await first.importFile(file())
 		const secondDocumentStatus = await second.getDocumentStatus(documentId)
 		expect(secondDocumentStatus).toEqual({ live: true, ready: true })
-		const recordCount = await countAs({ project: second, documentId })
+		const recordCount = await countAa2s({ project: second, documentId })
 		expect(recordCount).toBe(1)
 	})
 
@@ -172,7 +168,7 @@ describe('a project on sqlite storage', () => {
 		const first = await openOnSqlite({ name })
 		vi.unstubAllGlobals()
 		const second = await openOnSqlite({ name })
-		const { documentId } = await second.importFile(file({ as: 1 }))
+		const { documentId } = await second.importFile(file())
 		// a second engine through the hub would have waited for the first one's lock: refused PROJECT_ENGINE_BUSY
 		const firstDocuments = await first.getDocuments()
 		expect(firstDocuments.map(idOf)).toEqual([documentId])

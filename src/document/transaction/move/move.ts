@@ -1,9 +1,10 @@
+import { assertBelowMaxOccurrences } from '../assert-below-max-occurrences'
 import { assertChildAdmitted } from '../assert-child-admitted'
 import { stageOperations } from '../stage-operations'
 
 import { findAncestors, getRecord, getRecords } from '@/document'
 import { toRawRecord, toRef } from '@/helpers'
-import { childOccurrences, invariant } from '@/utils'
+import { invariant } from '@/utils'
 
 import type { AnyRefOf } from './move.types'
 import type { Context, Ref } from '@/document'
@@ -48,7 +49,7 @@ export async function stageMove<
 		key: 'ELEMENT_NOT_FOUND',
 		ref: parentRef,
 	})
-	assertParentAdmits({ context, record, newParent })
+	await assertParentAdmits({ context, record, newParent })
 	await assertNotIntoOwnSubtree({ context, record, newParent })
 	assertBeforeIsSibling({ record, newParent, beforeRef })
 
@@ -89,14 +90,14 @@ export async function stageMove<
 /**
  * The new parent's definition must admit the moved element (`isChildAdmitted`: declared in its namespace; a tag the
  * definition knows only under the parents it lists or a wildcard holder; unknown content where a wildcard admits its
- * namespace) and hold fewer children of that tag than it may: the moved record is not counted when it stays under
- * that parent.
+ * namespace) and hold fewer of it than it may when it is a declared child (`assertBelowMaxOccurrences`: wildcard
+ * content is never capped; the moved record is not counted when it stays under that parent).
  */
-function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
+async function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	context: Context<GenericConfig>
 	record: AnyTrackedRecord<GenericConfig>
 	newParent: AnyTrackedRecord<GenericConfig>
-}): void {
+}): Promise<void> {
 	const { context, record, newParent } = params
 	const definition = assertChildAdmitted({
 		dialecteConfig: context.dialecteConfig,
@@ -105,16 +106,11 @@ function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 		namespaceUri: record.namespace.uri,
 	})
 
-	const parentRef = { tagName: newParent.tagName, id: newParent.id }
-	const max = childOccurrences({ definition })[record.tagName]?.max
-	if (max === undefined) return
-	const held = newParent.children.filter(
-		(child) => child.tagName === record.tagName && child.id !== record.id,
-	).length
-	invariant(held < max, {
-		detail: `${newParent.tagName} already holds ${held} ${record.tagName}, the most it may`,
-		key: 'MAX_OCCURRENCES_REACHED',
-		ref: parentRef,
+	await assertBelowMaxOccurrences({
+		context,
+		definition,
+		parent: newParent,
+		child: { id: record.id, tagName: record.tagName, namespaceUri: record.namespace.uri },
 	})
 }
 

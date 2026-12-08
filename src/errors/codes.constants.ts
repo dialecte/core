@@ -237,9 +237,9 @@ export const ERROR_CATALOG = {
 		code: 'D3014',
 		message: 'The parent already holds as many children of that tag as it may',
 		explanation: {
-			when: "`tx.move` was given a new parent that already holds the most children of the moved element's tag its definition allows (`maxOccurs`).",
+			when: '`tx.addChild`, `tx.ensureChild` (when it creates) or `tx.move` would put a declared child under a parent that already holds the most children of that tag its definition allows (`maxOccurs`).',
 			fix: 'Move or delete one of those children first, or choose another parent.',
-			docs: `${CORE_DOCS_URL}/api/transaction#move`,
+			docs: `${CORE_DOCS_URL}/api/transaction#addchild`,
 		},
 	},
 	MOVE_INTO_OWN_SUBTREE: {

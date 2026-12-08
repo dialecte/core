@@ -27,10 +27,18 @@ const customId = CUSTOM_RECORD_ID_ATTRIBUTE
 const SOURCE_XML = /* xml */ `
 	<Root ${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE} ${customId}="root">
 		<B ${customId}="b" aB="before" />
+		<F aF="f">
+			<FE_1 aFE_1="fe1">
+				<FE_2 ${customId}="fe2" aFE_1="fe2"><FZ_1 aFZ_1="z2" /></FE_2>
+				<FZ_1 aFZ_1="z1" />
+			</FE_1>
+		</F>
 	</Root>
 `
 
 const B_REF = { tagName: 'B', id: 'b' } as const
+/** Vendor content: fe2's (FE_2) wildcard takes as many as a commit likes. */
+const VENDOR = { tagName: 'V', namespace: { prefix: 'v', uri: 'urn:v' }, attributes: [] }
 
 function readB(query: Query<AnyDialecteConfig>): Promise<string> {
 	return query.getAttribute(B_REF, { name: 'aB' })
@@ -66,7 +74,7 @@ async function commitBOverTheCap(params: {
 	await context.writer.openDocument(context.documentId).transaction(async function writeMany(tx) {
 		await tx.update(B_REF, { attributes: { aB: value } })
 		for (let index = 0; index <= COMMIT_CHANGES_MAX; index++) {
-			await tx.addChild({ tagName: 'Root', id: 'root' }, { tagName: 'C' })
+			await tx.any.addChild({ tagName: 'FE_2', id: 'fe2' }, VENDOR)
 		}
 	})
 }

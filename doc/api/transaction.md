@@ -34,7 +34,7 @@ The lookup is always scoped to `parentRef`'s own direct children — it never ma
 3. **No attributes, no id (singleton)** → first existing direct child with that tag name.
 4. **No match** → creates via `addChild`.
 
-When it creates, the child is placed as `addChild` places it: a parent that does not admit it refuses it with `INVALID_PARENT_CHILD`.
+When it creates, the child is placed as `addChild` places it: a parent that does not admit it refuses it with `INVALID_PARENT_CHILD`, and one already holding as many of it as it may with `MAX_OCCURRENCES_REACHED`.
 
 Returns `Promise<TrackedRecord<Config, ChildElement> | RawRecord<Config, ChildElement>>`.
 
@@ -70,7 +70,9 @@ A prefixed authored `name` (e.g. `ext:cAA_1`) throws `PREFIXED_ATTRIBUTE_NAME`. 
 
 The type the child names with `xsi:type` is checked: an element whose declared type is abstract must name one (`XSI_TYPE_REQUIRED`), and only a type it may take is accepted (`XSI_TYPE_NOT_ADMITTED`). See [`xsi:type` values](/guide/development/utils#xsi-type-values).
 
-The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it, or a parent the definition does not know, refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. The number of children of a tag a parent may hold is not checked here.
+The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it, or a parent the definition does not know, refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing.
+
+A declared child is capped at its `maxOccurs` under its parent: a parent already holding as many children of that tag as it may refuses one more with `MAX_OCCURRENCES_REACHED`, before anything is staged. The count is the parent's children of that tag in its namespace, those staged earlier in the transaction included; wildcard content of the same local name in another namespace is never counted, and is never capped itself (a wildcard's own `maxOccurs` is not checked here; that belongs to document validation). `move` applies the same cap (see [move](#move)).
 
 #### AddChildParams
 
@@ -165,14 +167,14 @@ parent. Reads inside the transaction see the new tree, and undo restores the par
 
 **Refused**, with nothing staged:
 
-| Case                                                                           | Key                       |
-| ------------------------------------------------------------------------------ | ------------------------- |
-| the element or the new parent not found, or deleted earlier in the transaction | `ELEMENT_NOT_FOUND`       |
-| the root element                                                               | `PROTECTED_ROOT`          |
-| a new parent whose definition does not admit the element (see below)           | `INVALID_PARENT_CHILD`    |
-| a new parent already holding as many children of that tag as it may            | `MAX_OCCURRENCES_REACHED` |
-| a new parent that is the element or one of its descendants                     | `MOVE_INTO_OWN_SUBTREE`   |
-| a `before` that is no child of the new parent with the element's tag           | `MOVE_BEFORE_NOT_SIBLING` |
+| Case                                                                                     | Key                       |
+| ---------------------------------------------------------------------------------------- | ------------------------- |
+| the element or the new parent not found, or deleted earlier in the transaction           | `ELEMENT_NOT_FOUND`       |
+| the root element                                                                         | `PROTECTED_ROOT`          |
+| a new parent whose definition does not admit the element (see below)                     | `INVALID_PARENT_CHILD`    |
+| a new parent already holding as many children of that tag as it may, as a declared child | `MAX_OCCURRENCES_REACHED` |
+| a new parent that is the element or one of its descendants                               | `MOVE_INTO_OWN_SUBTREE`   |
+| a `before` that is no child of the new parent with the element's tag                     | `MOVE_BEFORE_NOT_SIBLING` |
 
 The types refuse a new parent whose tag may not hold the element's tag, and a `before` of another tag. A required child
 leaving its old parent is not refused, as with `delete`. Core admits the element when:
@@ -184,7 +186,8 @@ leaving its old parent is not refused, as with `delete`. Core admits the element
   [defineDialecte](/api/dialecte#wildcard-holders)) and its wildcard admits that namespace.
 
 A tag the definition knows is refused under any parent its definition does not list, even where a wildcard (`##any`
-and anyType included) admits its namespace. Core does not check the moved element's own declaration under its new
+and anyType included) admits its namespace. The cap counts as [addChild](#addchild) counts: a declared child is capped,
+the element itself not counted when it is reordered within its parent; wildcard content is never capped or counted. Core does not check the moved element's own declaration under its new
 parent; a dialecte checks that.
 
 `move` calls no hook and follows no reference: core is identity-agnostic. A dialecte that keeps references, paths or
@@ -204,7 +207,7 @@ The element itself is passed the same way: anything carrying its own `tagName` a
 
 Clones a tree record (with its entire subtree) as a new child of a parent element. All IDs are regenerated.
 
-Stored records are copied as they are: their placement under the new parent is not checked (import does not check placement either; that belongs to document validation).
+Stored records are copied as they are: their placement under the new parent, and how many of their tag it holds, are not checked (import does not check either; that belongs to document validation).
 
 ```ts
 await doc.transaction(async (tx) => {
