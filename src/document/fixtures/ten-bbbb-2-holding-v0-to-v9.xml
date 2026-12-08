@@ -1,0 +1,48 @@
+<!-- ten BBBB_2 holding aBBBB_2 v0 to v9, two to a parent, and the parent free holding none: the tag a transaction looks up again and again -->
+<Root xmlns="http://dialecte.dev/XML/DEFAULT" xmlns:dev="http://dialecte.dev/XML/DEV">
+	<B aB="b">
+		<BB_1 aBB_1="bb1">
+			<BBB_1 aBBB_1="p1">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="v0"/>
+				<BBBB_2 aBBBB_2="v1"/>
+			</BBB_1>
+			<BBB_2 aBBB_2="p2">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="v2"/>
+				<BBBB_2 aBBBB_2="v3"/>
+			</BBB_2>
+			<BBB_2 dev:db-id="free" aBBB_2="free">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+		</BB_1>
+		<BB_2 aBB_2="bb2">
+			<BBB_1 aBBB_1="p4">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="v4"/>
+				<BBBB_2 aBBBB_2="v5"/>
+			</BBB_1>
+			<BBB_2 aBBB_2="p5">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="v6"/>
+				<BBBB_2 aBBBB_2="v7"/>
+			</BBB_2>
+			<BBB_2 aBBB_2="p6">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+		</BB_2>
+		<BB_2 aBB_2="bb3">
+			<BBB_1 aBBB_1="p7">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="v8"/>
+				<BBBB_2 aBBBB_2="v9"/>
+			</BBB_1>
+			<BBB_2 aBBB_2="p8">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+			<BBB_2 aBBB_2="p9">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+		</BB_2>
+	</B>
+</Root>

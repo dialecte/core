@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createDialecteError } from '@/errors'
 import { CUSTOM_RECORD_ID_ATTRIBUTE } from '@/helpers'
 import { Project } from '@/project'
+import { COMMIT_CHANGES_MAX } from '@/project/project.constants'
 import { InMemoryStore } from '@/store'
 import { TEST_DIALECTE_CONFIG, XMLNS_DEFAULT_NAMESPACE, XMLNS_DEV_NAMESPACE } from '@/test'
 import { createSeededRandomUuid } from '@/utils'
@@ -80,10 +81,12 @@ async function openOn(params: { store: Store; name: string }): Promise<Project<A
 	return project
 }
 
-async function openWithDocument(params: { store: Store; name?: string }) {
+async function openWithDocument(params: { store: Store; name?: string; xml?: string }) {
 	const name = params.name ?? `commit-changes-${crypto.randomUUID()}`
 	const project = await openOn({ store: params.store, name })
-	const xml = `<Root ${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE} ${customId}="root"><B ${customId}="b"/></Root>`
+	const xml =
+		params.xml ??
+		`<Root ${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE} ${customId}="root"><B ${customId}="b"/></Root>`
 	const { documentId } = await project.importFile(new File([xml], 'source.xml'), {
 		useCustomRecordsIds: true,
 	})
@@ -103,7 +106,41 @@ async function updateB(params: { doc: ReturnType<Project<AnyDialecteConfig>['ope
 	})
 }
 
+/** fe2 (FE_2): its wildcard takes content of another namespace, as many as a document likes. */
+const WILDCARD_XML = /* xml */ `
+	<Root ${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE} ${customId}="root">
+		<F aF="f">
+			<FE_1 aFE_1="fe1">
+				<FE_2 ${customId}="fe2" aFE_1="fe2"><FZ_1 aFZ_1="z2" /></FE_2>
+				<FZ_1 aFZ_1="z1" />
+			</FE_1>
+		</F>
+	</Root>
+`
+
 describe('commit changes not known', () => {
+	it('a commit past the cap -> { unknown: true }', async () => {
+		const store = new InMemoryStore(`commit-cap-${crypto.randomUUID()}`, { runtime: RUNTIME })
+		made.push(store)
+		const { project, doc } = await openWithDocument({ store, xml: WILDCARD_XML })
+		const heard = commitsHeard({ project })
+		const vendorChild = {
+			tagName: 'V',
+			namespace: { prefix: 'v', uri: 'http://vendor.example/elements' },
+			attributes: [],
+		}
+		// COMMIT_CHANGES_MAX creates (vendor content in fe2's wildcard) and fe2 updated: one ref past the cap
+		await doc.transaction(async (tx) => {
+			for (let index = 0; index < COMMIT_CHANGES_MAX; index++) {
+				await tx.any.addChild({ tagName: 'FE_2', id: 'fe2' }, vendorChild)
+			}
+		})
+		await vi.waitFor(function commitHeard() {
+			expect(heard.length).toBeGreaterThan(0)
+		})
+		expect(heard[0]!.changes).toEqual({ unknown: true })
+	})
+
 	it('a commit refused with its connection lost, maybe applied or applied -> { unknown: true }, or its exact changes when applied', async () => {
 		const maybe = await openWithDocument({
 			store: losingStore({ name: 'lost-maybe', outcome: 'refused' }),

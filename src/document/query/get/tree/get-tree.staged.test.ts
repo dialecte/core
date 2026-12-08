@@ -21,13 +21,33 @@ const xml = /* xml */ `
 			</AA_1>
 			<AA_2 ${customId}="aa2" aAA_2="v" />
 		</A>
-		<A ${customId}="a2" aA="v">
-			<AA_2 ${customId}="aa3" aAA_2="v" />
-		</A>
 	</Root>
 `
 
 const a1 = { tagName: 'A', id: 'a1' } as const
+
+/**
+ * Two parents under one A, a level down: p1 (an AA_1) holding c1 (an AAA_1 over cc1) and c2 (an AAA_2); p2 (an AA_2)
+ * holding c3 (an AAA_2). A holds one AA_2, so a new one fits; p2 has room for c2 moved in.
+ */
+const twoParentsXml = /* xml */ `
+	<Root ${ns}>
+		<A ${customId}="a" aA="v">
+			<AA_1 ${customId}="p1" aAA_1="v">
+				<AAA_1 ${customId}="c1" aAAA_1="v">
+					<AAAA_1 ${customId}="cc1" aAAAA_1="v" />
+				</AAA_1>
+				<AAA_2 ${customId}="c2" aAAA_2="v" />
+			</AA_1>
+			<AA_2 ${customId}="p2" aAA_2="1">
+				<AAA_2 ${customId}="c3" aAAA_2="v" />
+			</AA_2>
+		</A>
+	</Root>
+`
+
+const p1 = { tagName: 'AA_1', id: 'p1' } as const
+const p2 = { tagName: 'AA_2', id: 'p2' } as const
 
 function leaf(tagName: string): TreeShape {
 	return { tagName, tree: [] }
@@ -134,69 +154,74 @@ describe('getTree - inside a transaction, moved and new elements read level by l
 	}
 
 	const testCases: TestCases<TestCase> = {
-		'a child moved from a1 to a2 → read under a2 only, no whole-document read': {
-			sourceXml: xml,
+		'a child moved from p1 to p2 → read under p2 only, no whole-document read': {
+			sourceXml: twoParentsXml,
 			stage: async (tx) => {
-				await tx.any.move({ tagName: 'AA_2', id: 'aa2' }, { parent: { tagName: 'A', id: 'a2' } })
+				await tx.any.move({ tagName: 'AAA_2', id: 'c2' }, { parent: p2 })
 			},
-			reads: [a1, { tagName: 'A', id: 'a2' }],
-			options: { select: { AA_2: true } },
+			reads: [p1, p2],
+			options: { select: { AAA_2: true } },
 			expected: {
 				shapes: [
-					{ tagName: 'A', tree: [] },
-					{ tagName: 'A', tree: [leaf('AA_2'), leaf('AA_2')] },
+					{ tagName: 'AA_1', tree: [] },
+					{ tagName: 'AA_2', tree: [leaf('AAA_2'), leaf('AAA_2')] },
 				],
 				wholeDocumentReads: 0,
 			},
 		},
-		'a new A with a child, read with a select → its staged subtree, no whole-document read': {
-			sourceXml: xml,
+		'a new AA_2 with a child, read with a select → its staged subtree, no whole-document read': {
+			sourceXml: twoParentsXml,
 			stage: async (tx) => {
 				await tx.addChild(
-					{ tagName: 'Root' },
-					{ tagName: 'A', id: '0-0-0-0-2', attributes: { aA: 'v' } },
+					{ tagName: 'A', id: 'a' },
+					{ tagName: 'AA_2', id: '0-0-0-0-2', attributes: { aAA_2: '2' } },
 				)
 				await tx.addChild(
-					{ tagName: 'A', id: '0-0-0-0-2' },
-					{ tagName: 'AA_2', id: '0-0-0-0-3', attributes: { aAA_2: 'v' } },
+					{ tagName: 'AA_2', id: '0-0-0-0-2' },
+					{ tagName: 'AAA_2', id: '0-0-0-0-3', attributes: { aAAA_2: 'v' } },
 				)
 			},
-			reads: [{ tagName: 'A', id: '0-0-0-0-2' }],
-			options: { select: { AA_2: true } },
+			reads: [{ tagName: 'AA_2', id: '0-0-0-0-2' }],
+			options: { select: { AAA_2: true } },
 			expected: {
-				shapes: [{ tagName: 'A', tree: [leaf('AA_2')] }],
+				shapes: [{ tagName: 'AA_2', tree: [leaf('AAA_2')] }],
 				wholeDocumentReads: 0,
 			},
 		},
-		'a child moved from a1 to a2, no options → each subtree by levels, no whole-document read': {
-			sourceXml: xml,
+		'a child moved from p1 to p2, no options → each subtree by levels, no whole-document read': {
+			sourceXml: twoParentsXml,
 			stage: async (tx) => {
-				await tx.any.move({ tagName: 'AA_2', id: 'aa2' }, { parent: { tagName: 'A', id: 'a2' } })
+				await tx.any.move({ tagName: 'AAA_2', id: 'c2' }, { parent: p2 })
 			},
-			reads: [a1, { tagName: 'A', id: 'a2' }],
+			reads: [p1, p2],
 			options: {},
 			expected: {
 				shapes: [
-					{ tagName: 'A', tree: [{ tagName: 'AA_1', tree: [leaf('AAA_1')] }] },
-					{ tagName: 'A', tree: [leaf('AA_2'), leaf('AA_2')] },
+					{ tagName: 'AA_1', tree: [{ tagName: 'AAA_1', tree: [leaf('AAAA_1')] }] },
+					{ tagName: 'AA_2', tree: [leaf('AAA_2'), leaf('AAA_2')] },
 				],
 				wholeDocumentReads: 0,
 			},
 		},
-		'a new A staged, a ref without id, no options → still the first A of the document, one whole-document read':
+		// a ref without id names a singleton, and a second record of a singleton is past its maxOccurs: a staged write
+		// of another tag stands in for the staged twin a document within its maxOccurs cannot hold
+		'a new AA_2 staged, a ref without id to the singleton AA_1, no options → its stored record, one whole-document read':
 			{
-				sourceXml: xml,
+				sourceXml: twoParentsXml,
 				stage: async (tx) => {
 					await tx.addChild(
-						{ tagName: 'Root' },
-						{ tagName: 'A', id: '0-0-0-0-2', attributes: { aA: 'v' } },
+						{ tagName: 'A', id: 'a' },
+						{ tagName: 'AA_2', id: '0-0-0-0-2', attributes: { aAA_2: '2' } },
 					)
 				},
-				reads: [{ tagName: 'A' }],
+				reads: [{ tagName: 'AA_1' }],
 				options: {},
 				expected: {
 					shapes: [
-						{ tagName: 'A', tree: [{ tagName: 'AA_1', tree: [leaf('AAA_1')] }, leaf('AA_2')] },
+						{
+							tagName: 'AA_1',
+							tree: [{ tagName: 'AAA_1', tree: [leaf('AAAA_1')] }, leaf('AAA_2')],
+						},
 					],
 					wholeDocumentReads: 1,
 				},

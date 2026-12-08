@@ -1,0 +1,45 @@
+<!-- seven BBBB_2: values held by several records, bBBBB_2 absent from some, ext:cBBBB_2 of another namespace on two; the parent free holds none -->
+<Root xmlns="http://dialecte.dev/XML/DEFAULT" xmlns:dev="http://dialecte.dev/XML/DEV" xmlns:ext="http://dialecte.dev/XML/DEV-EXT">
+	<B aB="b">
+		<BB_1 aBB_1="bb1">
+			<BBB_1 aBBB_1="p1">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="ONE" bBBBB_2="X"/>
+				<BBBB_2 aBBBB_2="TWO" bBBBB_2="X"/>
+			</BBB_1>
+			<BBB_2 aBBB_2="p2">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="ONE" bBBBB_2="Y"/>
+				<BBBB_2 aBBBB_2="THREE"/>
+			</BBB_2>
+			<BBB_2 dev:db-id="free" aBBB_2="free">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+		</BB_1>
+		<BB_2 aBB_2="bb2">
+			<BBB_1 aBBB_1="p4">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="ONE" bBBBB_2="X" ext:cBBBB_2="Z"/>
+				<BBBB_2 aBBBB_2="FOUR" bBBBB_2="X"/>
+			</BBB_1>
+			<BBB_2 aBBB_2="p5">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+				<BBBB_2 aBBBB_2="FIVE" ext:cBBBB_2="Z"/>
+			</BBB_2>
+			<BBB_2 aBBB_2="p6">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+		</BB_2>
+		<BB_2 aBB_2="bb3">
+			<BBB_1 aBBB_1="p7">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_1>
+			<BBB_2 aBBB_2="p8">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+			<BBB_2 aBBB_2="p9">
+				<BBBB_1 aBBBB_1="k">k</BBBB_1>
+			</BBB_2>
+		</BB_2>
+	</B>
+</Root>

@@ -29,7 +29,7 @@ const xml = /* xml */ `
 	</Root>
 `
 
-/** Two AA_1 under A, the first holding aaa1 (over aaaa1) and aaa2 (over aaaa2), the second empty: a move target. */
+/** Under A, aa1 (an AA_1) holding aaa1 (over aaaa1) and aaa2 (over aaaa2), and aa2 (an AA_2) empty: a move target. */
 const twoBranchesXml = /* xml */ `
 	<Root ${ns}>
 		<A ${customId}="a1" aA="v">
@@ -41,14 +41,14 @@ const twoBranchesXml = /* xml */ `
 					<AAAA_1 ${customId}="aaaa2" aAAAA_1="v" />
 				</AAA_2>
 			</AA_1>
-			<AA_1 ${customId}="aa2" aAA_1="v" />
+			<AA_2 ${customId}="aa2" aAA_2="1" />
 		</A>
 	</Root>
 `
 
 const a1 = { tagName: 'A', id: 'a1' } as const
 const aa1 = { tagName: 'AA_1', id: 'aa1' } as const
-const aa2 = { tagName: 'AA_1', id: 'aa2' } as const
+const aa2 = { tagName: 'AA_2', id: 'aa2' } as const
 const b1 = { tagName: 'B', id: 'b1' } as const
 
 /** Each position's AAAA_1 then BBB_1 as `id:status`, collected inside a transaction after the staged writes. */
@@ -86,8 +86,10 @@ describe('findDescendantsOfEach - inside a transaction', () => {
 		'a record created under a scope → answered, created': {
 			sourceXml: xml,
 			stage: async (tx) => {
+				// a second AAA_2 under aa1, then its AAAA_1: each parent within its maxOccurs
+				await tx.addChild(aa1, { tagName: 'AAA_2', id: '0-0-0-0-2', attributes: { aAAA_2: 'v' } })
 				await tx.addChild(
-					{ tagName: 'AAA_1', id: 'aaa1' },
+					{ tagName: 'AAA_2', id: '0-0-0-0-2' },
 					{ tagName: 'AAAA_1', id: '0-0-0-0-1', attributes: { aAAAA_1: 'v' } },
 				)
 			},

@@ -224,8 +224,8 @@ describe('getTree - expanded is the full tree cut to the opened nodes', () => {
 
 /**
  * Every id listed answers the full tree, with the case's options, committed; every id but the root's answers the root
- * alone with a new A staged under the document root (one more child of the root when the case reads it, cut away
- * all the same).
+ * alone with a new F staged under the document root, which holds none in any table's source (one more child of the
+ * root when the case reads it, cut away all the same).
  */
 async function opensTheFullTreeWithEveryId<GenericConfig extends AnyDialecteConfig>({
 	source,
@@ -236,7 +236,7 @@ async function opensTheFullTreeWithEveryId<GenericConfig extends AnyDialecteConf
 	const ids = idsOf(full as AnyTreeRecord)
 	const everyId = await source.query.getTree(testCase.ref, { ...options, expanded: new Set(ids) })
 	const butTheRoot = await source.transaction(async function readWithStagedWrite(tx) {
-		await tx.any.addChild({ tagName: 'Root' }, { tagName: 'A', attributes: {} })
+		await tx.any.addChild({ tagName: 'Root' }, { tagName: 'F', attributes: { aF: 'v' } })
 		return tx.any.getTree(
 			testCase.ref as never,
 			{ ...options, expanded: new Set(ids.slice(1)) } as never,

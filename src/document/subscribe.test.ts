@@ -25,7 +25,7 @@ describe('Document.subscribe — reactive state bridge', () => {
 
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 
 		expect(calls).toBeGreaterThan(0)
@@ -40,7 +40,7 @@ describe('Document.subscribe — reactive state bridge', () => {
 
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 
 		const afterFirst = calls
@@ -48,7 +48,7 @@ describe('Document.subscribe — reactive state bridge', () => {
 
 		unsubscribe()
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a3', bA: 'y' } })
+			await tx.addChild(root, { tagName: 'C', attributes: { aC: 'c' } })
 		})
 
 		expect(calls).toBe(afterFirst)
@@ -63,7 +63,7 @@ describe('Document.subscribe — reactive state bridge', () => {
 
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 
 		expect(terminals).toContain(true)
@@ -75,7 +75,7 @@ describe('Document.subscribe — reactive state bridge', () => {
 
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 
 		let calls = 0
@@ -95,14 +95,16 @@ describe('Document.subscribe — reactive state bridge', () => {
 
 		let syncCalls = 0
 		// Register the same function reference twice — a Set-backed registry must keep it once.
-		const cb = () => syncCalls++
+		function cb() {
+			syncCalls++
+		}
 		source.document.subscribe(cb)
 		source.document.subscribe(cb)
 
 		// Drive one deterministic notify via undo after a commit.
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 		syncCalls = 0
 		await project.undo(source.documentId)

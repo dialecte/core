@@ -175,9 +175,9 @@ describe('DocumentProgress.fraction across a transaction', () => {
 				plan: { steps: 3, label: 'Apply' },
 				run: async () => {
 					tx.progress.nextStep()
-					await tx.addChild(root, { tagName: 'A', attributes: { aA: 'one' } })
+					await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 					tx.progress.nextStep()
-					await tx.addChild(root, { tagName: 'A', attributes: { aA: 'two' } })
+					await tx.addChild(root, { tagName: 'C', attributes: { aC: 'c' } })
 					tx.progress.nextStep()
 				},
 			})
@@ -208,7 +208,7 @@ describe('DocumentProgress.fraction across a transaction', () => {
 				plan: { steps: 2 },
 				run: async () => {
 					tx.progress.nextStep()
-					await tx.addChild(root, { tagName: 'A', attributes: { aA: 'one' } })
+					await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 					tx.progress.nextStep()
 				},
 			})
