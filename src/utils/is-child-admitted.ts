@@ -1,5 +1,5 @@
 import { isNamespaceAllowedByWildcard } from './namespaces'
-import { declaredNamespaces } from './resolve-definition'
+import { declaredNamespaces, isDeclaredIn } from './resolve-definition'
 
 import type {
 	AdmittingConfig,
@@ -63,8 +63,9 @@ export function isChildAdmittedByName(params: {
 
 /**
  * Whether the parent declares the tag in the child's namespace: among the namespaces it holds the tag in when it
- * declares the tag several ways, else among the tag's own. Such a child is the parent's declared child; every other
- * child it admits is wildcard content.
+ * declares the tag several ways, else the tag level's. Such a child is the parent's declared child; every other child
+ * it admits is wildcard content. A parent lists `declarations` for every child declared several ways (the generator's
+ * invariant), so without them the tag is declared one way and its tag level's namespace is the one the parent holds.
  *
  * @internal one declared-child rule for placement and the occurrence cap
  */
@@ -80,27 +81,7 @@ export function isDeclaredChild(params: {
 		? definition.children.details[tagName].declarations
 		: undefined
 	if (held !== undefined) return Object.hasOwn(held, namespaceUri)
-	return isDeclaredIn({ dialecteConfig, tagName, namespaceUri })
-}
-
-/**
- * Whether the definition declares the tag in a namespace: its tag level or one of its declarations. The
- * non-allocating twin of `declaredNamespaces`, for one namespace.
- */
-function isDeclaredIn(params: {
-	dialecteConfig: AdmittingConfig
-	tagName: string
-	namespaceUri: string
-}): boolean {
-	const { dialecteConfig, tagName, namespaceUri } = params
-	if (!Object.hasOwn(dialecteConfig.definition, tagName)) return false
-	const tagLevel = dialecteConfig.definition[tagName]
-	if (tagLevel.namespace.uri === namespaceUri) return true
-	const declarations = tagLevel.declarations ?? {}
-	for (const key in declarations) {
-		if (declarations[key].namespace.uri === namespaceUri) return true
-	}
-	return false
+	return dialecteConfig.definition[tagName]?.namespace.uri === namespaceUri
 }
 
 /**

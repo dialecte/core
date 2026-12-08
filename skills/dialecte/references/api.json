@@ -1024,7 +1024,7 @@
 				"list the xsi:type values an element may take",
 				"offer type choices for an element"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:85"
+			"declaredAt": "src/utils/resolve-definition.ts:89"
 		},
 		{
 			"path": "@dialecte/core/utils.canonicalXsiType",
@@ -1073,12 +1073,12 @@
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
 			"signature": "(params: { dialecteConfig: Pick<DefinitionConfig, 'definition'>; tagName: string; }) => readonly Namespace[]",
-			"summary": "The namespaces a tag is declared in: its tag level's and each of its declarations', each once (by URI); none for a tag the definition does not know. An element of the tag in any other namespace is not the dialecte's element.",
+			"summary": "The namespaces a tag is declared in: its tag level's and each of its declarations', each once (by URI); none for a tag the definition does not know. An element of the tag in any other namespace is not the dialecte's element: it resolves to no definition (`resolveDefinition`). `isDeclaredIn` is its non-allocating twin for one namespace.",
 			"intents": [
 				"list the namespaces an element is declared in",
 				"tell a dialecte element from a same-name foreign one"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:63"
+			"declaredAt": "src/utils/resolve-definition.ts:67"
 		},
 		{
 			"path": "@dialecte/core/utils.enumeratedValues",
@@ -1105,7 +1105,7 @@
 				"strip the prefix from an attribute name",
 				"get the local name of a qualified name"
 			],
-			"declaredAt": "src/utils/attribute-rules.ts:94"
+			"declaredAt": "src/utils/attribute-rules.ts:95"
 		},
 		{
 			"path": "@dialecte/core/utils.formatEmbeddedXml",
@@ -1140,7 +1140,7 @@
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
 			"signature": "(params: { dialecteConfig: AnyDialecteConfig; record: ResolvableRecord; attributeName: string; }) => AttributeRules",
-			"summary": "The schema rules of one attribute of an element where it sits: whether the element and the attribute are declared, whether the attribute is required or an identity field, its `fixed` and `default` values and its namespace.",
+			"summary": "The schema rules of one attribute of an element where it sits: whether the element is the dialecte's (its tag known, and in a namespace that tag is declared in when its namespace is given) and the attribute declared, whether the attribute is required or an identity field, its `fixed` and `default` values and its namespace.",
 			"intents": [
 				"know whether an attribute is required",
 				"read an attribute's default or fixed value",
@@ -1187,7 +1187,7 @@
 				"compare attributes ignoring schema defaults",
 				"tell whether a value equals an attribute's default"
 			],
-			"declaredAt": "src/utils/attribute-rules.ts:77"
+			"declaredAt": "src/utils/attribute-rules.ts:78"
 		},
 		{
 			"path": "@dialecte/core/utils.isXsiTypeAdmitted",
@@ -1200,7 +1200,7 @@
 				"check an xsi:type value before writing it",
 				"judge a type choice the way a write does"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:104"
+			"declaredAt": "src/utils/resolve-definition.ts:108"
 		},
 		{
 			"path": "@dialecte/core/utils.openSaveTarget",
@@ -1256,13 +1256,13 @@
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
 			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; }) => ResolvedDefinition | undefined",
-			"summary": "The definition that applies to a record - the one rule every reader of the definition follows. A tag declared one way is its tag level. A tag declared several ways takes the declaration its parent holds in the record's namespace (the only namespace held there, for a record that has none yet); a parent whose wildcard admits it, or no parent, gives the global declaration of that namespace; a parent leaving it to the particle the record matches gives the tag level, the union, lenient where the declarations differ. The parent is read at its tag level unless the caller gives its resolved definition (`parentDefinition`, a top-down walk does). Then the record's `xsi:type`, when its declaration admits the type, gives what the type lets it hold. It takes a record, whose `parent` is always known (`null` for the root); a ref carries no parent, so a caller holding one uses `query.getDefinition(ref)`, which fetches the record first.",
+			"summary": "The definition that applies to a record - the one rule every reader of the definition follows. A record is its tag's element only in a namespace the definition declares that tag in (`isDeclaredIn`): a record whose namespace is given and is none of them - a vendor or dialecte-namespace homonym, an `xmlns=\"\"` element - has no definition, as a tag the definition does not know; a record with no namespace yet (a child being created) resolves by its tag. A tag declared one way is its tag level. A tag declared several ways takes the declaration its parent holds in the record's namespace (the only namespace held there, for a record that has none yet); a parent whose wildcard admits it, or no parent, gives the global declaration of that namespace; a parent leaving it to the particle the record matches gives the tag level, the union, lenient where the declarations differ. The parent is read at its tag level unless the caller gives its resolved definition (`parentDefinition`, a top-down walk does). Then the record's `xsi:type`, when its declaration admits the type, gives what the type lets it hold. It takes a record, whose `parent` is always known (`null` for the root); a ref carries no parent, so a caller holding one uses `query.getDefinition(ref)`, which fetches the record first.",
 			"intents": [
 				"read the definition of a record you hold without a query",
 				"know what an element may hold under its parent",
 				"walk definitions top-down"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:31"
+			"declaredAt": "src/utils/resolve-definition.ts:34"
 		},
 		{
 			"path": "@dialecte/core/utils.resolveNamespaceByPrefix",
@@ -1311,7 +1311,7 @@
 				"know which schema value an absent attribute takes",
 				"fill an absent attribute with its schema default or fixed value"
 			],
-			"declaredAt": "src/utils/attribute-rules.ts:47"
+			"declaredAt": "src/utils/attribute-rules.ts:48"
 		},
 		{
 			"path": "@dialecte/core/utils.resolveXsiType",

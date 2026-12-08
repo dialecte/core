@@ -151,7 +151,8 @@ export type DeclarationDefinition = ContentDefinition & {
 /**
  * What an element is: its declaration when the schema declares the tag one way; otherwise the union of its
  * `declarations` (required, default, fixed, constraints, variants only where they all agree), each one under its
- * number. `resolveDefinition` returns the one that applies to a record.
+ * number. `resolveDefinition` returns the one that applies to a record, and none to a record in a namespace the tag is
+ * not declared in.
  */
 export type ElementDefinition = DeclarationDefinition & {
 	readonly tag: string

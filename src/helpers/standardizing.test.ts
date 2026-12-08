@@ -450,6 +450,24 @@ describe('standardizeRecord', () => {
 		})
 	})
 
+	describe('dialecte-namespace homonym: ext:B, where only the default namespace declares B', () => {
+		it('is kept verbatim: an unqualified attribute B does not declare stays', () => {
+			const result = standardizeRecord({
+				record: {
+					tagName: 'B',
+					namespace: ns.ext,
+					attributes: [{ name: 'zz', value: '1' }],
+				},
+				dialecteConfig: config,
+			})
+
+			expect({ namespace: result.namespace, attributes: result.attributes }).toEqual({
+				namespace: ns.ext,
+				attributes: [{ name: 'zz', value: '1' }],
+			})
+		})
+	})
+
 	// ── Faithful store (no value materialization) ──────────────────────────────
 
 	describe('faithful store', () => {

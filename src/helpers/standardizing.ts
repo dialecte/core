@@ -4,7 +4,7 @@ import { toFullAttributeArray } from './converter'
 import { isNamespaceAllowedByWildcard, orderAttributesBySequence } from '@/utils'
 import { withCanonicalQNameValues } from '@/utils/qname-definition'
 import { storedNamespaceLookup } from '@/utils/qname-value'
-import { resolveDefinition } from '@/utils/resolve-definition'
+import { childNamespaceOf, isDeclaredIn, resolveDefinition } from '@/utils/resolve-definition'
 import { withCanonicalXsiType } from '@/utils/xsi-type'
 
 import type {
@@ -20,7 +20,7 @@ import type { NamespaceLookup } from '@/utils/xsi-type'
 
 /**
  * The raw record core stores for an element input. A record of a tag the dialecte does not declare, or in a
- * namespace it does not declare, returns early: only an id, the attribute array (xsi:type in stored form) and empty
+ * namespace that tag is not declared in (a vendor or dialecte-namespace homonym), returns early: only an id, the attribute array (xsi:type in stored form) and empty
  * fields are filled in, nothing else touched, no hook run. A schema element gets canonical attribute names, xsi:type
  * and order, its namespace resolved, then the `afterStandardizedRecord` hook applied; for it, an unqualified
  * attribute the schema does not declare is dropped (unless its attribute wildcard admits no-namespace attributes),
@@ -70,15 +70,13 @@ export function standardizeRecord<
 		children: record.children ?? [],
 	}
 
-	// Standardize only schema elements that live in a namespace the config declares.
-	// An element whose local name collides with a schema element but lives in a foreign
-	// namespace parses to the same `tagName`; matching on local name alone would overwrite
-	// its namespace with the schema one and fill/drop its attributes. Guarding on the
-	// namespace uri keeps such foreign records verbatim. Records with no namespace
-	// (created/cloned) or in the default/registered namespaces still standardize.
-	const knownNamespaceUris = Object.values(dialecteConfig.namespaces).map(({ uri }) => uri)
-	const isForeignNamespace = namespace?.uri != null && !knownNamespaceUris.includes(namespace.uri)
-	const isDialecteElement = dialecteConfig.elements.includes(tagName) && !isForeignNamespace
+	// Standardize only the dialecte's elements: a known tag with no namespace yet (created, its parent decides it),
+	// or in a namespace that tag is declared in. A homonym in any other namespace - foreign, or a dialecte namespace
+	// the tag is not declared in - has no definition (`resolveDefinition`) and is kept verbatim.
+	const isDialecteElement =
+		dialecteConfig.elements.includes(tagName) &&
+		(namespace === undefined ||
+			isDeclaredIn({ dialecteConfig, tagName, namespaceUri: namespace.uri }))
 
 	if (!isDialecteElement) return inputRecord
 
@@ -135,22 +133,10 @@ export function standardizeRecord<
 		return attribute
 	})
 
-	// An element's namespace can depend on its parent context: the same local name may be declared in
-	// different namespaces under different parents (e.g. SCL `Labels` under `Substation` vs
-	// `eIEC61850-6-100:Labels` under `DAS`). The declaration that applies says it; a record read in one of
-	// the tag's namespaces keeps it (with the definition's prefix) even where its parent leaves the
-	// declaration open; one read in a namespace none of its declarations uses keeps it too - the store stays
-	// faithful to the source, validation reports it.
-	const tagLevel = dialecteConfig.definition[tagName]
-	const declaredNamespaces = [
-		definition?.namespace ?? tagLevel.namespace,
-		...Object.values(tagLevel.declarations ?? {}).map((declaration) => declaration.namespace),
-	]
-	const readNamespace = declaredNamespaces.find((declared) => declared.uri === namespace?.uri)
-
 	let standardizedRecord: RawRecord<GenericConfig, GenericElement> = {
 		...inputRecord,
-		namespace: readNamespace ?? namespace ?? declaredNamespaces[0],
+		namespace:
+			childNamespaceOf({ dialecteConfig, tagName, namespace, definition }) ?? inputRecord.namespace,
 		attributes: orderAttributesBySequence(canonicalAttributes, standardAttributeNames),
 	}
 	standardizedRecord = withCanonicalQNameValues({
