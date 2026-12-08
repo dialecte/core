@@ -18,6 +18,7 @@ describe('stageAddChild', () => {
 	const ns = `${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE}`
 	const nsExt = `${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE} ${XMLNS_EXT_NAMESPACE}`
 	const customId = CUSTOM_RECORD_ID_ATTRIBUTE
+	const vendor = { prefix: 'v', uri: 'http://vendor.example/elements' }
 
 	type TestCase = BaseXmlTestCase & {
 		parentRef: Ref<TestDialecteConfig, ElementsOf<TestDialecteConfig>>
@@ -104,7 +105,7 @@ describe('stageAddChild', () => {
 			childPayload: { tagName: 'AAAA_1', attributes: { aAAAA_1: 'leaf' } },
 			expectedQueries: ['//default:AAA_1[@aAAA_1="l2"]/default:AAAA_1[@aAAAA_1="leaf"]'],
 		},
-		'a child only the leading wildcard admits → exported first, before the declared children': {
+		'a vendor child the leading wildcard admits → added beside the declared children': {
 			sourceXml: /* xml */ `
 				<Root ${nsExt}>
 					<C aC="c">
@@ -115,11 +116,8 @@ describe('stageAddChild', () => {
 				</Root>
 			`,
 			parentRef: { tagName: 'CC_2', id: 'cc2' },
-			childPayload: { tagName: 'CCCC_3', attributes: { 'ext:aCCCC_3': 'admitted' } },
-			expectedQueries: [
-				'//default:CC_2/*[1][self::ext:CCCC_3[@ext:aCCCC_3="admitted"]]',
-				'//default:CC_2/*[2][self::default:CCC_1]',
-			],
+			childPayload: { tagName: 'V', namespace: vendor, attributes: [] } as never,
+			expectedQueries: ['//default:CC_2[default:CCC_1[@aCCC_1="declared"]]/*[local-name()="V"]'],
 		},
 		'throws when parent does not exist': {
 			sourceXml: /* xml */ `<Root ${ns} />`,

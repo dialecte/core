@@ -1,9 +1,9 @@
+import { assertChildAdmitted } from '../assert-child-admitted'
 import { stageOperations } from '../stage-operations'
 
 import { findAncestors, getRecord, getRecords } from '@/document'
 import { toRawRecord, toRef } from '@/helpers'
-import { childOccurrences, invariant, resolveDefinition } from '@/utils'
-import { isChildAdmitted } from '@/utils/is-child-admitted'
+import { childOccurrences, invariant } from '@/utils'
 
 import type { AnyRefOf } from './move.types'
 import type { Context, Ref } from '@/document'
@@ -98,26 +98,14 @@ function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	newParent: AnyTrackedRecord<GenericConfig>
 }): void {
 	const { context, record, newParent } = params
-	const parentRef = { tagName: newParent.tagName, id: newParent.id }
-	const definition = resolveDefinition({
+	const definition = assertChildAdmitted({
 		dialecteConfig: context.dialecteConfig,
-		record: newParent,
-	})
-	const admitted =
-		definition !== undefined &&
-		isChildAdmitted({
-			dialecteConfig: context.dialecteConfig,
-			definition,
-			parent: newParent,
-			tagName: record.tagName,
-			namespaceUri: record.namespace.uri,
-		})
-	invariant(admitted, {
-		detail: `${newParent.tagName} may not hold ${record.tagName}`,
-		key: 'INVALID_PARENT_CHILD',
-		ref: parentRef,
+		parent: newParent,
+		tagName: record.tagName,
+		namespaceUri: record.namespace.uri,
 	})
 
+	const parentRef = { tagName: newParent.tagName, id: newParent.id }
 	const max = childOccurrences({ definition })[record.tagName]?.max
 	if (max === undefined) return
 	const held = newParent.children.filter(

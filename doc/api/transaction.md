@@ -34,6 +34,8 @@ The lookup is always scoped to `parentRef`'s own direct children — it never ma
 3. **No attributes, no id (singleton)** → first existing direct child with that tag name.
 4. **No match** → creates via `addChild`.
 
+When it creates, the child is placed as `addChild` places it: a parent that does not admit it refuses it with `INVALID_PARENT_CHILD`.
+
 Returns `Promise<TrackedRecord<Config, ChildElement> | RawRecord<Config, ChildElement>>`.
 
 Accepts both attribute forms (`AttributesValueObject` or `FullAttributeObject[]`). When using a `FullAttributeObject[]`, the array is converted to a key-value map before the lookup.
@@ -67,6 +69,8 @@ await tx.addChild(parentRef, {
 A prefixed authored `name` (e.g. `ext:cAA_1`) throws `PREFIXED_ATTRIBUTE_NAME`. See [Attribute namespaces](/guide/development/helpers#attribute-namespaces).
 
 The type the child names with `xsi:type` is checked: an element whose declared type is abstract must name one (`XSI_TYPE_REQUIRED`), and only a type it may take is accepted (`XSI_TYPE_NOT_ADMITTED`). See [`xsi:type` values](/guide/development/utils#xsi-type-values).
+
+The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it, or a parent the definition does not know, refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. The number of children of a tag a parent may hold is not checked here.
 
 #### AddChildParams
 
@@ -200,6 +204,8 @@ The element itself is passed the same way: anything carrying its own `tagName` a
 
 Clones a tree record (with its entire subtree) as a new child of a parent element. All IDs are regenerated.
 
+Stored records are copied as they are: their placement under the new parent is not checked (import does not check placement either; that belongs to document validation).
+
 ```ts
 await doc.transaction(async (tx) => {
 	const tree = await tx.getTree(sourceRef)
@@ -234,6 +240,8 @@ type CloneMapping<Config> = {
 `tx.any` extends `query.any` with mutation methods. It provides the full read+write surface without type constraints - useful for custom/private elements or dynamic tag names.
 
 See [Query — any namespace](/api/query#untyped-namespace-query-any) for the complete read-side reference.
+
+An element the definition does not know is added only under a parent whose wildcard admits its namespace (see [addChild](#addchild)); `parentRef` below is such a parent.
 
 ```ts
 await doc.transaction(async (tx) => {
