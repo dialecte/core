@@ -60,6 +60,19 @@ async function outcomeOf(params: {
 	return { staged: 0, stored: stored === undefined ? undefined : String(stored) }
 }
 
+/**
+ * Deletes ee1, then adds the EE_1 given under e, in the caller's transaction: E holds at most one EE_1, so the new one
+ * takes its place.
+ */
+async function replaceEe1(params: {
+	tx: Tx
+	child: { tagName: 'EE_1'; attributes: { aEE_1: string } }
+}) {
+	const { tx, child } = params
+	await tx.delete({ tagName: 'EE_1', id: 'ee1' })
+	return tx.addChild({ tagName: 'E', id: 'e' }, child)
+}
+
 type WriteCase = BaseXmlTestCase & {
 	write: (tx: Tx) => Promise<unknown>
 	read: { tagName: 'EE_1' | 'EE_2'; attribute?: string }
@@ -71,60 +84,51 @@ describe('write - QName-typed values', () => {
 		'addChild EE_1 with aEE_1 xs:integer → stored xs:integer': {
 			sourceXml,
 			write: (tx) =>
-				tx.addChild(
-					{ tagName: 'E', id: 'e' },
-					{ tagName: 'EE_1', attributes: { aEE_1: 'xs:integer' } },
-				),
+				replaceEe1({ tx, child: { tagName: 'EE_1', attributes: { aEE_1: 'xs:integer' } } }),
 			read: { tagName: 'EE_1', attribute: 'aEE_1' },
 			expected: { staged: 0, stored: 'xs:integer' },
 		},
 		'addChild EE_1 with a Clark name of the ext namespace → stored ext:local': {
 			sourceXml,
 			write: (tx) =>
-				tx.addChild(
-					{ tagName: 'E', id: 'e' },
-					{ tagName: 'EE_1', attributes: { aEE_1: `{${EXT_URI}}Thing` } },
-				),
+				replaceEe1({ tx, child: { tagName: 'EE_1', attributes: { aEE_1: `{${EXT_URI}}Thing` } } }),
 			read: { tagName: 'EE_1', attribute: 'aEE_1' },
 			expected: { staged: 0, stored: 'ext:Thing' },
 		},
 		'addChild EE_1 with a Clark name of XSD → stored xs:local': {
 			sourceXml,
 			write: (tx) =>
-				tx.addChild(
-					{ tagName: 'E', id: 'e' },
-					{ tagName: 'EE_1', attributes: { aEE_1: `{${XSD_URI}}integer` } },
-				),
+				replaceEe1({
+					tx,
+					child: { tagName: 'EE_1', attributes: { aEE_1: `{${XSD_URI}}integer` } },
+				}),
 			read: { tagName: 'EE_1', attribute: 'aEE_1' },
 			expected: { staged: 0, stored: 'xs:integer' },
 		},
 		'addChild EE_1 with a QName of the xml prefix → stored xml:local': {
 			sourceXml,
 			write: (tx) =>
-				tx.addChild(
-					{ tagName: 'E', id: 'e' },
-					{ tagName: 'EE_1', attributes: { aEE_1: 'xml:lang' } },
-				),
+				replaceEe1({ tx, child: { tagName: 'EE_1', attributes: { aEE_1: 'xml:lang' } } }),
 			read: { tagName: 'EE_1', attribute: 'aEE_1' },
 			expected: { staged: 0, stored: 'xml:lang' },
 		},
 		'addChild EE_1 with the Clark name of an XML-namespace name → stored xml:local': {
 			sourceXml,
 			write: (tx) =>
-				tx.addChild(
-					{ tagName: 'E', id: 'e' },
-					{ tagName: 'EE_1', attributes: { aEE_1: '{http://www.w3.org/XML/1998/namespace}lang' } },
-				),
+				replaceEe1({
+					tx,
+					child: {
+						tagName: 'EE_1',
+						attributes: { aEE_1: '{http://www.w3.org/XML/1998/namespace}lang' },
+					},
+				}),
 			read: { tagName: 'EE_1', attribute: 'aEE_1' },
 			expected: { staged: 0, stored: 'xml:lang' },
 		},
 		'addChild EE_1 with a foreign Clark name → stored as given': {
 			sourceXml,
 			write: (tx) =>
-				tx.addChild(
-					{ tagName: 'E', id: 'e' },
-					{ tagName: 'EE_1', attributes: { aEE_1: '{urn:f}Thing' } },
-				),
+				replaceEe1({ tx, child: { tagName: 'EE_1', attributes: { aEE_1: '{urn:f}Thing' } } }),
 			read: { tagName: 'EE_1', attribute: 'aEE_1' },
 			expected: { staged: 0, stored: '{urn:f}Thing' },
 		},

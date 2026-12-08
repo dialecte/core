@@ -545,9 +545,9 @@ describe('Project - open() on a Project already open closes it wholly first', ()
 		listener.onmessage = function hear(event) {
 			heard.push(event.data)
 		}
-		await previous.transaction(async function addOne(tx) {
+		await previous.transaction(async function changeRoot(tx) {
 			const root = await tx.getRoot()
-			tx.addChild(root, { tagName: 'A', attributes: [] })
+			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
 		await new Promise(function letMessagesArrive(resolve) {
 			setTimeout(resolve, 20)
@@ -644,18 +644,20 @@ describe('Project - a close waits for the writes running', () => {
 		'a Document’s transaction': {
 			method: 'commit',
 			write: ({ project, documentId }) =>
-				project.openDocument(documentId).transaction(async function addOne(tx) {
+				project.openDocument(documentId).transaction(async function changeRoot(tx) {
 					const root = await tx.getRoot()
-					tx.addChild(root, { tagName: 'A', attributes: [] })
+					await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 				}),
 		},
 		'a Document’s prepared commit': {
 			method: 'commit',
 			write: async ({ project, documentId }) => {
-				const prepared = await project.openDocument(documentId).prepare(async function addOne(tx) {
-					const root = await tx.getRoot()
-					tx.addChild(root, { tagName: 'A', attributes: [] })
-				})
+				const prepared = await project
+					.openDocument(documentId)
+					.prepare(async function changeRoot(tx) {
+						const root = await tx.getRoot()
+						await tx.update(root, { attributes: { root: crypto.randomUUID() } })
+					})
 				return prepared.commit()
 			},
 		},
@@ -670,9 +672,9 @@ describe('Project - a close waits for the writes running', () => {
 			await project.open(name)
 			const { documentId } = await project.importFile(xmlFile({ body: '<A/>', name: 'one.xml' }))
 			// a history step for undo and redo, a blob for the blob writes
-			await project.openDocument(documentId).transaction(async function addOne(tx) {
+			await project.openDocument(documentId).transaction(async function changeRoot(tx) {
 				const root = await tx.getRoot()
-				tx.addChild(root, { tagName: 'A', attributes: [] })
+				await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 			})
 			const blobId = await project.addBlob(
 				documentId,
@@ -696,16 +698,16 @@ describe('Project - a close waits for the writes running', () => {
 	const lateWrites = {
 		'a Document’s transaction': {
 			write: (doc: ReturnType<Project<AnyDialecteConfig>['openDocument']>) =>
-				doc.transaction(async function addOne(tx) {
+				doc.transaction(async function changeRoot(tx) {
 					const root = await tx.getRoot()
-					tx.addChild(root, { tagName: 'A', attributes: [] })
+					await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 				}),
 		},
 		'a Document’s prepared commit': {
 			write: async (doc: ReturnType<Project<AnyDialecteConfig>['openDocument']>) => {
-				const prepared = await doc.prepare(async function addOne(tx) {
+				const prepared = await doc.prepare(async function changeRoot(tx) {
 					const root = await tx.getRoot()
-					tx.addChild(root, { tagName: 'A', attributes: [] })
+					await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 				})
 				return prepared.commit()
 			},

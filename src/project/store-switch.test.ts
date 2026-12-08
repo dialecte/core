@@ -122,14 +122,14 @@ function byDocument(first: { documentId?: string }, second: { documentId?: strin
 	return (first.documentId ?? '').localeCompare(second.documentId ?? '')
 }
 
-/** A commit through a project's document: one child added under its root. */
-async function addChild(params: {
+/** A commit through a project's document: its root's attribute set to a new value. */
+async function changeRoot(params: {
 	project: Project<AnyDialecteConfig>
 	documentId: string
 }): Promise<void> {
 	await params.project.openDocument(params.documentId).transaction(async function add(tx) {
 		const root = await tx.getRoot()
-		await tx.addChild(root, { tagName: 'A', attributes: [] })
+		await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 	})
 }
 
@@ -284,8 +284,8 @@ const CASES: Record<
 					woken += 1
 				})
 
-				await addChild({ project: other, documentId })
-				await addChild({ project, documentId })
+				await changeRoot({ project: other, documentId })
+				await changeRoot({ project, documentId })
 
 				const expected = [
 					{ type: 'commit', documentId },
@@ -314,8 +314,8 @@ const CASES: Record<
 				const heardThere = channelHeard({ project: other })
 
 				await Promise.all([
-					addChild({ project, documentId: first }),
-					addChild({ project, documentId: second }),
+					changeRoot({ project, documentId: first }),
+					changeRoot({ project, documentId: second }),
 				])
 
 				const expected = [
@@ -403,7 +403,7 @@ const CASES: Record<
 				const { documentId } = await project.importFile(leafFile())
 				const other = await openProject({ storage, name: project.name })
 				await other.getDocumentStatus(documentId)
-				await addChild({ project, documentId })
+				await changeRoot({ project, documentId })
 				const heard = channelHeard({ project })
 
 				await other.undo(documentId)
@@ -512,7 +512,7 @@ const CASES: Record<
 				document.subscribe(function counting(terminal) {
 					if (terminal) woken += 1
 				})
-				await addChild({ project: other, documentId })
+				await changeRoot({ project: other, documentId })
 				await vi.waitFor(
 					function wokenAndReported() {
 						expect(woken).toBeGreaterThan(0)
@@ -527,7 +527,7 @@ const CASES: Record<
 			act: async function undoSubscriberThrowing(storage) {
 				const project = await openProject({ storage })
 				const { documentId } = await project.importFile(leafFile())
-				await addChild({ project, documentId })
+				await changeRoot({ project, documentId })
 				const heard = channelHeard({ project })
 				const failure = new Error('a subscriber failing')
 				project.openDocument(documentId).subscribe(function failing(terminal) {
