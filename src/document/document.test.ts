@@ -30,7 +30,7 @@ describe('Document.transaction — progress forceClear', () => {
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
 			tx.progress.plan({ steps: 5, label: 'Working' }) // never closed by endPlan() — commit still succeeds
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 
 		expect(source.document.state.progress).toBeNull()
@@ -49,7 +49,7 @@ describe('Document.transaction — progress forceClear', () => {
 
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		await source.document.transaction(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 
 		expect(source.document.state.progress).toBeNull()
@@ -289,7 +289,7 @@ describe('Document — a prepared change whose commit fails', () => {
 
 		const [root] = await source.document.query.getRecordsByTagName('Root')
 		const prepared = await source.document.prepare(async (tx) => {
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a2', bA: 'x' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 		source.document.close()
 

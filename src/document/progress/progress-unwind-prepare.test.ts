@@ -67,7 +67,7 @@ describe('progress after a prepare', () => {
 
 		const prepared = await document.prepare(async (tx) => {
 			tx.progress.plan({ steps: 1, label: 'Preparing' })
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'added' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 		await expect(prepared.commit()).resolves.toBeUndefined()
 
@@ -87,7 +87,7 @@ describe('progress after a prepare', () => {
 
 		const prepared = await document.prepare(async (tx) => {
 			tx.progress.plan({ steps: 1, label: 'Preparing' })
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'added' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 		await expect(prepared.commit()).rejects.toThrow('store refused')
 
@@ -101,7 +101,7 @@ describe('progress after a prepare', () => {
 
 		const prepared = await document.prepare(async (tx) => {
 			tx.progress.plan({ steps: 1, label: 'Preparing' })
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'added' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 		prepared.discard()
 
@@ -114,7 +114,7 @@ describe('progress after a prepare', () => {
 		const [root] = await document.query.getRecordsByTagName('Root')
 		const prepared = await document.prepare(async (tx) => {
 			tx.progress.plan({ steps: 1, label: 'Preparing' })
-			await tx.addChild(root, { tagName: 'A', attributes: { aA: 'added' } })
+			await tx.addChild(root, { tagName: 'F', attributes: { aF: 'f' } })
 		})
 		let afterDiscard: DocumentProgress = null
 

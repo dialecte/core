@@ -25,14 +25,22 @@ describe('records moved per store read', () => {
 		expected: RecordsMoved
 	}
 
-	// five records: Root, a1 and its child aa1, a2, b1
+	// nine records: Root; its three children A, b1 and c1; under A, p1 (holding a1 and a1's child aa1) and p2 (holding
+	// a2). a1 and a2 are the two AAA_2, one under each parent, so p1 has room for a third.
 	const sourceXml = /* xml */ `
 		<Root ${customId}="root" ${ns}>
-			<A ${customId}="a1" aA="v">
-				<AA_1 ${customId}="aa1" aAA_1="v" />
+			<A ${customId}="a" aA="v">
+				<AA_1 ${customId}="p1" aAA_1="v">
+					<AAA_2 ${customId}="a1" aAAA_2="v">
+						<AAAA_1 ${customId}="aa1" aAAAA_1="v" />
+					</AAA_2>
+				</AA_1>
+				<AA_2 ${customId}="p2" aAA_2="1">
+					<AAA_2 ${customId}="a2" aAAA_2="v" />
+				</AA_2>
 			</A>
-			<A ${customId}="a2" aA="v" />
 			<B ${customId}="b1" aB="v" />
+			<C ${customId}="c1" aC="v" />
 		</Root>
 	`
 	const none: RecordsMoved = { get: 0, getMany: 0, getByTagName: 0, getByDocumentId: 0 }
@@ -40,57 +48,59 @@ describe('records moved per store read', () => {
 	const testCases: TestCases<TestCase> = {
 		'getRecord of a stored id → one record moved by get': {
 			sourceXml,
-			read: (source) => source.query.getRecord({ tagName: 'A', id: 'a1' }),
+			read: (source) => source.query.getRecord({ tagName: 'AAA_2', id: 'a1' }),
 			expected: { ...none, get: 1 },
 		},
 		'getRecord of an id the store does not hold → nothing moved': {
 			sourceXml,
-			read: (source) => source.query.getRecord({ tagName: 'A', id: 'missing' }),
+			read: (source) => source.query.getRecord({ tagName: 'AAA_2', id: 'missing' }),
 			expected: none,
 		},
 		'getRecords of three ids, one missing → the two found moved by getMany': {
 			sourceXml,
 			read: (source) =>
 				source.query.getRecords([
-					{ tagName: 'A', id: 'a1' },
-					{ tagName: 'A', id: 'missing' },
-					{ tagName: 'A', id: 'a2' },
+					{ tagName: 'AAA_2', id: 'a1' },
+					{ tagName: 'AAA_2', id: 'missing' },
+					{ tagName: 'AAA_2', id: 'a2' },
 				]),
 			expected: { ...none, getMany: 2 },
 		},
 		'getRecordsByTagName → every record of the tag moved by getByTagName': {
 			sourceXml,
-			read: (source) => source.query.getRecordsByTagName('A'),
+			read: (source) => source.query.getRecordsByTagName('AAA_2'),
 			expected: { ...none, getByTagName: 2 },
 		},
-		'getRecord of a ref without id → every record of its tag moved by getByTagName': {
+		'getRecord of a ref without id → its one record moved by getByTagName': {
 			sourceXml,
+			// a ref without id names a singleton: A, the one record of its tag Root may hold
 			read: (source) => source.query.getRecord({ tagName: 'A' }),
-			expected: { ...none, getByTagName: 2 },
+			expected: { ...none, getByTagName: 1 },
 		},
 		'a whole-document getTree → every record of the document moved by getByDocumentId': {
 			sourceXml,
 			read: (source) => source.query.getTree({ tagName: 'Root', id: 'root' }),
-			expected: { ...none, getByDocumentId: 5 },
+			// the nine records of the document
+			expected: { ...none, getByDocumentId: 9 },
 		},
 		'a getTree of depth 1 → the root by get, its three children by getMany': {
 			sourceXml,
 			read: (source) => source.query.getTree({ tagName: 'Root', id: 'root' }, { depth: 1 }),
 			expected: { ...none, get: 1, getMany: 3 },
 		},
-		'a transaction staging a third A, reading a1 twice then the tag → a1 once by get (then cached), the two stored A by getByTagName':
+		'a transaction staging a third AAA_2, reading a1 twice then the tag → a1 once by get (then cached), the two stored AAA_2 by getByTagName':
 			{
 				sourceXml,
 				read: (source) =>
 					source.transaction(async function readAfterStaging(tx) {
 						await tx.addChild(
-							{ tagName: 'Root', id: 'root' },
-							{ tagName: 'A', attributes: { aA: 'v' } },
+							{ tagName: 'AA_1', id: 'p1' },
+							{ tagName: 'AAA_2', attributes: { aAAA_2: 'v' } },
 						)
 						source.perf.reset()
-						await tx.getRecord({ tagName: 'A', id: 'a1' })
-						await tx.getRecord({ tagName: 'A', id: 'a1' })
-						await tx.getRecordsByTagName('A')
+						await tx.getRecord({ tagName: 'AAA_2', id: 'a1' })
+						await tx.getRecord({ tagName: 'AAA_2', id: 'a1' })
+						await tx.getRecordsByTagName('AAA_2')
 					}),
 				expected: { ...none, getByTagName: 2, get: 1 },
 			},
