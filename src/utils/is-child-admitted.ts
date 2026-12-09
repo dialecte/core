@@ -70,7 +70,7 @@ export function isChildAdmittedByName(params: {
  * @internal one declared-child rule for placement and the occurrence cap
  */
 export function isDeclaredChild(params: {
-	dialecteConfig: AdmittingConfig
+	dialecteConfig: Pick<AdmittingConfig, 'definition'>
 	definition: AdmittingDefinition
 	tagName: string
 	namespaceUri: string

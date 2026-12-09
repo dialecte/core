@@ -1,3 +1,5 @@
+import { RAW_RECORD_KEYS, TRACKED_RECORD_KEYS, TREE_RECORD_KEYS } from './guard.constants'
+
 import type {
 	RawRecord,
 	TrackedRecord,
@@ -12,21 +14,6 @@ import type {
 	AnyTreeRecord,
 	AnyRelationship,
 } from '@/types'
-
-/**
- * Required keys for each record type
- */
-const RAW_RECORD_KEYS = [
-	'id',
-	'tagName',
-	'namespace',
-	'attributes',
-	'children',
-	'parent',
-	'value',
-] as const
-const TRACKED_RECORD_KEYS = [...RAW_RECORD_KEYS, 'status'] as const
-const TREE_RECORD_KEYS = [...TRACKED_RECORD_KEYS, 'tree'] as const
 
 /**
  * Helper to check if record has exact keys (no more, no less)
@@ -109,6 +96,7 @@ export function isTreeRecord<
 
 /**
  * Whether a record is of the tag name given, narrowing its type to that element (raw, tracked or tree record alike).
+ * Narrows by tag only: a homonym in another namespace narrows too; compare kinds with `sameElementKind` on records.
  *
  * @intent narrow a record to one tag name, check an element's tag with types
  */
@@ -141,13 +129,14 @@ export function isRecordOf(
 }
 
 /**
- * Type predicate narrowing a relationship to a specific tag name.
+ * Type predicate narrowing a relationship to a specific tag name. Narrows by tag only: a homonym in another namespace
+ * narrows too; compare kinds with `sameElementKind` on records.
  *
  * @intent filter child refs by tag name, narrow a child relationship to one tag
  *
  * @example
  * const aa1Refs = recordA.children.filter((child) => isChildOf(child, 'AA_1'))
- * const aa1Elements = await query.getRecords(aa1Refs) // TrackedRecord<Config, 'AA_1'>[]
+ * const aa1Records = await query.getRecords(aa1Refs) // the AA_1 tag's records, homonyms included
  */
 export function isChildOf<T extends string>(
 	child: AnyRelationship,
@@ -157,7 +146,8 @@ export function isChildOf<T extends string>(
 }
 
 /**
- * Type predicate narrowing a parent relationship to a specific tag name.
+ * Type predicate narrowing a parent relationship to a specific tag name. Narrows by tag only: a homonym in another
+ * namespace narrows too; compare kinds with `sameElementKind` on records.
  *
  * @intent check the tag of a record's parent, narrow a parent relationship to one tag
  *

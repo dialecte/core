@@ -1,4 +1,6 @@
+import { isDeclaredChild } from './is-child-admitted'
 import { isNamespaceAllowedByWildcard } from './namespaces'
+import { isDeclaredIn } from './resolve-definition'
 
 import type { WildcardSlot } from './order-children.types'
 import type { AnyDefinition, Particle } from '@/types'
@@ -6,55 +8,85 @@ import type { AnyDefinition, Particle } from '@/types'
 /**
  * Order a parent's child nodes by the config-declared child sequence.
  *
- * Generic over node type (anything with a `tagName`) so the same logic serves
- * both record-level XML building and TreeRecord post-processing — a single
- * source of truth for "config order". With the dialecte's `definition`, a child
- * outside the sequence whose tag the definition declares, and that a wildcard of
- * the parent's content model admits (by its declared tag's namespace: a node
- * carries no namespace), takes that wildcard's slot: the first admitting
- * wildcard with room left (its maxOccurs, times those of the groups holding it).
- * The other children outside the sequence are appended last, preserving their
- * relative order. The parent's content model is its tag level's; a wildcard
- * before a child declared again further on (`A, any, A`) sits after that child's
- * group, as a declared tag has one place. When the parent has no declared
- * sequence, the input order is returned unchanged.
+ * Generic over node type (anything with a `tagName`, and the `namespace` of a node a record holds) so the same logic
+ * serves record-level XML building, the streaming export and TreeRecord post-processing — a single source of truth
+ * for "config order". A parent that is not its tag's element (`parentNamespaceUri` one the definition does not declare
+ * its tag in) keeps its children's input order: no sequence applies to vendor content. A parent with no declared
+ * sequence keeps it too.
+ *
+ * A parent whose content model holds no wildcard orders its children by tag, namespaces ignored: refs and records
+ * give one order. Under a parent with a wildcard (and the dialecte's `definition`), a child is its declared child -
+ * bucketed in the sequence - when it carries no namespace or one the parent holds its tag in (`isDeclaredChild`).
+ * Every other child is undeclared content (an unknown tag, a homonym in another namespace, an `xmlns=""` element):
+ * it takes the slot of the first wildcard, in document order, that admits its own namespace (the declared tag's for a
+ * node without one) and has room left (its maxOccurs, times those of the groups holding it). Content no wildcard
+ * admits goes last. Input order is kept within each slot and within the last group. `processContents` plays no part
+ * in placement. The parent's content model is its tag level's; a wildcard before a child declared again further on
+ * (`A, any, A`) sits after that child's group, as a declared tag has one place; a wildcard in a choice or a repeated
+ * group is placed by the same slots, an approximation.
  *
  * Pure function — no side effects.
  *
  * @intent sort children in schema order, order nodes the way the export writes them
  */
-export function orderByConfigSequence<GenericNode extends { tagName: string }>(params: {
+export function orderByConfigSequence<
+	GenericNode extends { tagName: string; namespace?: { uri: string } },
+>(params: {
 	parentTagName: string
+	/** The parent's namespace URI; a parent that is not its tag's element keeps its children's input order. */
+	parentNamespaceUri?: string
 	children: GenericNode[]
 	childrenConfig: Record<string, readonly string[]>
 	definition?: AnyDefinition
 }): GenericNode[] {
-	const { parentTagName, children, childrenConfig, definition } = params
+	const { parentTagName, parentNamespaceUri, children, childrenConfig, definition } = params
 
 	const sequence = childrenConfig[parentTagName]
 	if (!sequence || sequence.length === 0) return children
+	if (
+		definition !== undefined &&
+		parentNamespaceUri !== undefined &&
+		!isDeclaredIn({
+			dialecteConfig: { definition },
+			tagName: parentTagName,
+			namespaceUri: parentNamespaceUri,
+		})
+	)
+		return children
 
 	const order = new Set<string>(sequence)
 	const byTagName = new Map<string, GenericNode[]>()
 	for (const tagName of order) byTagName.set(tagName, [])
 
+	const parentDefinition = definition?.[parentTagName]
+	const hasWildcard = definition !== undefined && parentDefinition?.children.any === true
 	const unknowns: GenericNode[] = []
 	for (const child of children) {
 		const bucket = byTagName.get(child.tagName)
-		if (bucket) bucket.push(child)
+		const declared =
+			bucket !== undefined &&
+			(!hasWildcard ||
+				child.namespace === undefined ||
+				isDeclaredChild({
+					dialecteConfig: { definition: definition! },
+					definition: parentDefinition!,
+					tagName: child.tagName,
+					namespaceUri: child.namespace.uri,
+				}))
+		if (declared) bucket!.push(child)
 		else unknowns.push(child)
 	}
 
-	const parentDefinition = definition?.[parentTagName]
 	const slots =
-		definition && unknowns.length > 0 && parentDefinition?.children.any === true
-			? wildcardSlotsOf({ contentModel: parentDefinition.contentModel, order })
+		hasWildcard && unknowns.length > 0
+			? wildcardSlotsOf({ contentModel: parentDefinition!.contentModel, order })
 			: []
 	const admitted = slots.map((): GenericNode[] => [])
 	const unmatched: GenericNode[] = slots.length > 0 ? [] : unknowns
-	if (definition && slots.length > 0) {
+	if (slots.length > 0) {
 		for (const child of unknowns) {
-			const index = admittingSlotOf({ slots, admitted, definition, tagName: child.tagName })
+			const namespaceUri = child.namespace?.uri ?? definition![child.tagName]?.namespace.uri
+			const index = admittingSlotOf({ slots, admitted, namespaceUri })
 			if (index === -1) unmatched.push(child)
 			else admitted[index].push(child)
 		}
@@ -105,15 +137,13 @@ function wildcardSlotsOf(params: {
 	return slots
 }
 
-/** The first slot admitting the tag's declared namespace with room left, `-1` for none (or an undeclared tag). */
+/** The first slot admitting the namespace with room left, `-1` for none (or no namespace known). */
 function admittingSlotOf(params: {
 	slots: readonly WildcardSlot[]
 	admitted: readonly unknown[][]
-	definition: AnyDefinition
-	tagName: string
+	namespaceUri: string | undefined
 }): number {
-	const { slots, admitted, definition, tagName } = params
-	const namespaceUri = definition[tagName]?.namespace.uri
+	const { slots, admitted, namespaceUri } = params
 	if (namespaceUri === undefined) return -1
 	return slots.findIndex(
 		(slot, index) =>

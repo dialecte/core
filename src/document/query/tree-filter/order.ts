@@ -3,8 +3,9 @@ import { orderByConfigSequence } from '@/utils'
 import type { AnyDialecteConfig, AnyTreeRecord, ElementsOf, TreeRecord } from '@/types'
 
 /**
- * Order every node's children by the config-declared child sequence, a child a
- * wildcard admits at that wildcard (pure `TreeRecord → TreeRecord`).
+ * Order every node's children by the config-declared child sequence, undeclared
+ * content at the wildcard that admits its namespace, a vendor node's children as
+ * they are (pure `TreeRecord → TreeRecord`).
  *
  * Reuses the same `orderByConfigSequence` comparator as XML building, so a tree
  * and its XML serialization share one ordering. Apply as the final post-pass
@@ -27,6 +28,7 @@ export function applyOrder<
 
 		const children = orderByConfigSequence({
 			parentTagName: node.tagName,
+			parentNamespaceUri: node.namespace.uri,
 			children: node.tree.map(orderNode),
 			childrenConfig,
 			definition,

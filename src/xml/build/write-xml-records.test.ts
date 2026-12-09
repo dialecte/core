@@ -14,6 +14,7 @@ import type { XmlElement } from '@/test/xml'
 import type { AnyDialecteConfig, AnyRawRecord } from '@/types'
 
 const NS = DIALECTE_TEST_NAMESPACES
+const VENDOR = { prefix: 'v', uri: 'http://vendor.example/elements' }
 const CONFIG = TEST_DIALECTE_CONFIG
 
 function record(
@@ -304,6 +305,67 @@ describe('writeXmlRecords', () => {
 							parentTag: 'CC_2',
 							namespace: NS.ext,
 							attributes: [{ name: 'aCCCC_3', value: 'x', namespace: NS.ext }],
+						}),
+					],
+				},
+			'a vendor child and a vendor homonym of a declared child -> both at the leading wildcard, in input order':
+				{
+					expected: {
+						formatted: crlf([
+							'<?xml version="1.0" encoding="UTF-8"?>',
+							'<Root xmlns="http://dialecte.dev/XML/DEFAULT" xmlns:v="http://vendor.example/elements">',
+							'    <C aC="x">',
+							'        <CC_2 aCC_2="x">',
+							'            <v:X/>',
+							'            <v:CCC_2/>',
+							'            <CCC_1 aCCC_1="x"/>',
+							'        </CC_2>',
+							'    </C>',
+							'</Root>',
+						]),
+						compact:
+							'<?xml version="1.0" encoding="UTF-8"?><Root xmlns="http://dialecte.dev/XML/DEFAULT" xmlns:v="http://vendor.example/elements"><C aC="x"><CC_2 aCC_2="x"><v:X/><v:CCC_2/><CCC_1 aCCC_1="x"/></CC_2></C></Root>',
+					},
+					records: [
+						rootOf(['c-1']),
+						childRecord({
+							id: 'c-1',
+							tagName: 'C',
+							attributes: [{ name: 'aC', value: 'x' }],
+							children: [ref({ id: 'cc2-1', tagName: 'CC_2' })],
+						}),
+						childRecord({
+							id: 'cc2-1',
+							tagName: 'CC_2',
+							parentId: 'c-1',
+							parentTag: 'C',
+							attributes: [{ name: 'aCC_2', value: 'x' }],
+							children: [
+								ref({ id: 'ccc1-1', tagName: 'CCC_1' }),
+								ref({ id: 'x-1', tagName: 'X' }),
+								ref({ id: 'vccc2-1', tagName: 'CCC_2' }),
+							],
+						}),
+						childRecord({
+							id: 'ccc1-1',
+							tagName: 'CCC_1',
+							parentId: 'cc2-1',
+							parentTag: 'CC_2',
+							attributes: [{ name: 'aCCC_1', value: 'x' }],
+						}),
+						childRecord({
+							id: 'x-1',
+							tagName: 'X',
+							parentId: 'cc2-1',
+							parentTag: 'CC_2',
+							namespace: VENDOR,
+						}),
+						childRecord({
+							id: 'vccc2-1',
+							tagName: 'CCC_2',
+							parentId: 'cc2-1',
+							parentTag: 'CC_2',
+							namespace: VENDOR,
 						}),
 					],
 				},

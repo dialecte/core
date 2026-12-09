@@ -44,6 +44,8 @@ export type FormValueParams = {
 	readonly dialecteConfig: FormValueConfig
 	readonly parent: FormValueParent
 	readonly tagName: string
+	/** The child's namespace, when known: a child under a vendor parent is read by its namespace's declaration. */
+	readonly namespace?: Namespace
 	/** The type the child names with xsi:type, as stored: its attributes are those of that type. */
 	readonly xsiType?: string
 	readonly attribute?: FormValueAttribute
@@ -68,6 +70,8 @@ export type FormValueTarget =
 			/** The child as declared under the parent, before it exists. */
 			readonly child: ResolvableRecord
 			readonly parentDefinition: DeclarationDefinition | undefined
+			/** The parent record: under one that is not its tag's element, the child takes its namespace's global declaration. */
+			readonly parentRecord?: ResolvableRecord
 	  }
 	| { readonly kind: 'unjudged' }
 	/** Refused before the value is read: the type the child names with xsi:type is bound nowhere. */

@@ -25,9 +25,16 @@ Same pattern for B and C branches:
 ```
 B → BB_1, BB_2, BB_3 → BBB_1, BBB_2, BBB_3 → BBBB_1, BBBB_2, BBBB_3
 C → CC_1, CC_2, CC_3 → CCC_1, CCC_2, CCC_3 → CCCC_1, CCCC_2, CCCC_3
+C → CC_4 → CCC_1
 ```
 
-**Element count** (A, B, C): 1 (Root) + 3 (branches) + 9 + 27 + 81 = **121 elements**; branches D, E and F add their own.
+**`_4` = the wildcard-capacity sibling**: a lax `##other` wildcard (max 1), the `_1` child, then a lax `##other`
+wildcard (unbounded). Only `CC_4` has one; it exists for wildcard placement and capacity, and holds the existing
+`CCC_1` only. It breaks the Rule of 3 on purpose, and its attributes follow the a/b/c rule (`aCC_4`, `bCC_4`,
+`ext:cCC_4`).
+
+**Element count** (A, B, C): 1 (Root) + 3 (branches) + 9 + 27 + 81 = **121 elements**, plus `CC_4` = **122**; branches D,
+E and F add their own.
 
 ### Branch D - xsi:type
 

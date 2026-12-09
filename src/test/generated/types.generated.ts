@@ -184,6 +184,12 @@ export type AttributesCC_3 = {
 	'ext:cCC_3'?: string
 }
 
+export type AttributesCC_4 = {
+	aCC_4: string
+	bCC_4?: string
+	'ext:cCC_4'?: string
+}
+
 export type AttributesD = {
 	aD: string
 	bD?: string
@@ -796,6 +802,7 @@ export type AttributesMap = {
 	CC_1: AttributesCC_1
 	CC_2: AttributesCC_2
 	CC_3: AttributesCC_3
+	CC_4: AttributesCC_4
 	D: AttributesD
 	DDD_1: AttributesDDD_1
 	DDD_2: AttributesDDD_2
@@ -911,6 +918,7 @@ export type AttributesByParent = {
 		CC_1: AttributesCC_1
 		CC_2: AttributesCC_2
 		CC_3: AttributesCC_3
+		CC_4: AttributesCC_4
 	}
 	CCC_1: {
 		CCCC_1: AttributesCCCC_1
@@ -941,6 +949,9 @@ export type AttributesByParent = {
 		CCC_1: AttributesCCC_1
 		CCC_2: AttributesCCC_2
 		CCC_3: AttributesCCC_3
+	}
+	CC_4: {
+		CCC_1: AttributesCCC_1
 	}
 	D: {
 		DD_1: AttributesDD_1

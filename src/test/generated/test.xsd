@@ -18,6 +18,8 @@ QName member)
     _1 = required (minOccurs=1)
     _2 = maxOccurs=2
     _3 = maxOccurs=3
+    _4 = the wildcard-capacity sibling: a lax ##other wildcard (max 1), the _1 child, then a lax ##other
+         wildcard (unbounded); only CC_4 has one, for wildcard placement and capacity
     Attributes: a{NAME} (required), b{NAME} (optional), c{NAME} (optional, ext namespace);
     d/e/f{NAME}: declared by an xsi:type variant only (branch D)
     Branch E has no _3 element: its ext case is the qualified attribute ext:cEE_1
@@ -350,6 +352,7 @@ QName member)
 					<xs:element ref="CC_2" />
 				</xs:choice>
 				<xs:element ref="ext:CC_3" minOccurs="0" maxOccurs="3" />
+				<xs:element ref="CC_4" minOccurs="0" />
 			</xs:sequence>
 			<xs:attribute name="aC" type="xs:string" use="required" />
 			<xs:attribute name="bC" type="xs:string" />
@@ -387,6 +390,20 @@ QName member)
 			<xs:attribute name="aCC_2" type="xs:string" use="required" />
 			<xs:attribute name="bCC_2" type="xs:string" />
 			<xs:attribute ref="ext:cCC_2" />
+		</xs:complexType>
+	</xs:element>
+
+	<!-- CC_4: the wildcard-capacity sibling (two wildcards: max 1, then unbounded) -->
+	<xs:element name="CC_4">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="1" />
+				<xs:element ref="CCC_1" />
+				<xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="unbounded" />
+			</xs:sequence>
+			<xs:attribute name="aCC_4" type="xs:string" use="required" />
+			<xs:attribute name="bCC_4" type="xs:string" />
+			<xs:attribute ref="ext:cCC_4" />
 		</xs:complexType>
 	</xs:element>
 

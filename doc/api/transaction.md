@@ -154,11 +154,16 @@ await doc.transaction(async (tx) => {
 
 Returns `Promise<RawRecord<Config, Element>>` — the moved element's record, under its new parent.
 
-**Position.** Among the siblings of the same tag, as the export writes children in the definition's order:
-`before` names a child of the new parent with the element's tag, and the element goes right before it; without
-`before`, it goes right after the new parent's last child of that tag, or last when there is none. Under the same
-parent, a move is a reorder; a move to the place the element holds (`before` the element itself included) stages
-nothing.
+**Position.** Among the siblings of the same element kind - the same tag in the same namespace - as the export
+writes children in the definition's order: `before` names a child of the new parent of the element's kind, and the
+element goes right before it; without `before`, it goes right after the new parent's last child of that kind, or last
+when there is none. A ref carries no namespace, so for a declared child the new parent's other children of that tag, when there
+are any, are read once to tell a homonym in another namespace (vendor content) from the element's kind. Undeclared content - an element the new
+parent holds through a wildcard - may go `before` any child: the export writes it at its wildcard's place, and
+`before` fixes only its order among the other undeclared content; without `before`, it goes after the last child of
+its tag, or last. One limit: under a parent that declares one tag in two namespaces, the two are two kinds for
+`move`, while the export sorts them together by tag. Under the same parent, a move is a reorder; a move that leaves the order an export keeps unchanged
+(`before` the element itself included) stages nothing.
 
 **Staged.** Three `updated` operations (the element, its old parent, its new parent), one for a reorder. They fold
 with the other writes of the transaction as any update does: a move back to where the element was leaves no parent

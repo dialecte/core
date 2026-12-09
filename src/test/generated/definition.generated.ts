@@ -904,7 +904,7 @@ export const DEFINITION = {
 			},
 		},
 		children: {
-			sequence: ['CC_1', 'CC_2', 'CC_3'],
+			sequence: ['CC_1', 'CC_2', 'CC_3', 'CC_4'],
 			details: {},
 		},
 		contentModel: {
@@ -926,6 +926,7 @@ export const DEFINITION = {
 					namespace: 'http://dialecte.dev/XML/DEV-EXT',
 					maxOccurs: 3,
 				},
+				{ kind: 'element', name: 'CC_4', maxOccurs: 1 },
 			],
 		},
 		constraints: [
@@ -1025,7 +1026,7 @@ export const DEFINITION = {
 		tag: 'CCC_1',
 		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
 		global: true,
-		parents: ['CC_1', 'CC_2', 'CC_3'],
+		parents: ['CC_1', 'CC_2', 'CC_3', 'CC_4'],
 		attributes: {
 			sequence: ['aCCC_1', 'bCCC_1', 'ext:cCCC_1'],
 			details: {
@@ -1280,6 +1281,46 @@ export const DEFINITION = {
 				],
 			},
 		],
+	},
+	CC_4: {
+		tag: 'CC_4',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['C'],
+		attributes: {
+			sequence: ['aCC_4', 'bCC_4', 'ext:cCC_4'],
+			details: {
+				aCC_4: { required: true },
+				bCC_4: {},
+				'ext:cCC_4': {
+					namespace: { prefix: 'ext', uri: 'http://dialecte.dev/XML/DEV-EXT' },
+				},
+			},
+		},
+		children: {
+			sequence: ['CCC_1'],
+			any: true,
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{
+					kind: 'any',
+					notNamespace: ['', 'http://dialecte.dev/XML/DEFAULT'],
+					processContents: 'lax',
+					maxOccurs: 1,
+				},
+				{ kind: 'element', name: 'CCC_1', minOccurs: 1, maxOccurs: 1 },
+				{
+					kind: 'any',
+					notNamespace: ['', 'http://dialecte.dev/XML/DEFAULT'],
+					processContents: 'lax',
+				},
+			],
+		},
 	},
 	D: {
 		tag: 'D',

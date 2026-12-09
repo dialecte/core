@@ -1,50 +1,14 @@
 import { orderByConfigSequence } from './order-children'
+import { definitionOf, element, nodes } from './order-children.fixtures'
+import { DEFAULT_URI, EXT_URI, OTHER_THAN_DEFAULT } from './order-children.fixtures.constants'
 
 import { describe, expect } from 'vitest'
 
 import { runTestCases, TEST_DIALECTE_CONFIG } from '@/test'
 
+import type { Node } from './order-children.fixtures.types'
 import type { BaseTestCase } from '@/test'
-import type { AnyDefinition, ElementDefinition, Particle } from '@/types'
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-type Node = { tagName: string; id: string }
-
-function nodes(...specs: [string, string][]): Node[] {
-	return specs.map(([tagName, id]) => ({ tagName, id }))
-}
-
-const DEFAULT_URI = 'http://dialecte.dev/XML/DEFAULT'
-const EXT_URI = 'http://dialecte.dev/XML/DEV-EXT'
-
-/** A definition entry holding only what ordering reads: its namespace, its sequence and its content model (a wildcard in it, one sequence occurring once, as the generator writes). */
-function element(params: {
-	tag: string
-	uri: string
-	sequence?: string[]
-	particles?: Particle[]
-}): ElementDefinition {
-	const { tag, uri, sequence = [], particles } = params
-	return {
-		tag,
-		namespace: { prefix: uri === EXT_URI ? 'ext' : '', uri },
-		parents: [],
-		attributes: { sequence: [], details: {} },
-		children: { sequence, details: {}, ...(particles && { any: true as const }) },
-		...(particles && { contentModel: { kind: 'sequence', minOccurs: 1, maxOccurs: 1, particles } }),
-	}
-}
-
-function definitionOf(...elements: ElementDefinition[]): AnyDefinition {
-	return Object.fromEntries(elements.map((entry) => [entry.tag, entry]))
-}
-
-const OTHER_THAN_DEFAULT: Particle = {
-	kind: 'any',
-	notNamespace: ['', DEFAULT_URI],
-	processContents: 'lax',
-}
+import type { AnyDefinition } from '@/types'
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
