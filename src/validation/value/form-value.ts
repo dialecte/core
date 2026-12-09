@@ -49,11 +49,12 @@ export function formValueTarget(params: FormValueParams): FormValueTarget {
 
 	if (read === undefined)
 		return typedOrUnjudged(
-			namedBuiltin({ dialecteConfig, child, parentDefinition, xsiType }) ??
+			namedBuiltin({ dialecteConfig, child, parent, parentDefinition, xsiType }) ??
 				definition.textContent?.type,
 		)
 	const { name, namespaceUri } = read
-	if (name === XSI_TYPE_ATTRIBUTE) return { kind: 'xsiType', child, parentDefinition }
+	if (name === XSI_TYPE_ATTRIBUTE)
+		return { kind: 'xsiType', child, parentDefinition, parentRecord: parent }
 	if (namespaceUri === XSI_NAMESPACE.uri) return UNJUDGED
 
 	const declared = definition.attributes.details[name]
@@ -86,6 +87,7 @@ export function validateFormValue(params: {
 			dialecteConfig,
 			child: target.child,
 			parentDefinition: target.parentDefinition,
+			parentRecord: target.parentRecord,
 			value,
 		})
 	if (target.kind !== 'datatype') return undefined
@@ -99,10 +101,11 @@ function childDefinition(params: FormValueParams): {
 	parentDefinition: ResolvedDefinition | undefined
 	definition: ResolvedDefinition | undefined
 } {
-	const { dialecteConfig, parent, tagName, xsiType } = params
+	const { dialecteConfig, parent, tagName, namespace, xsiType } = params
 	const parentDefinition = resolveDefinition({ dialecteConfig, record: parent })
 	const child: ResolvableRecord = {
 		tagName,
+		...(namespace === undefined ? {} : { namespace }),
 		parent: { id: parent.id, tagName: parent.tagName },
 		attributes:
 			xsiType === undefined
@@ -110,7 +113,12 @@ function childDefinition(params: FormValueParams): {
 				: [{ name: XSI_TYPE_ATTRIBUTE, value: xsiType, namespace: XSI_NAMESPACE }],
 	}
 	assertHeld({ dialecteConfig, parent, parentDefinition, tagName })
-	const definition = resolveDefinition({ dialecteConfig, record: child, parentDefinition })
+	const definition = resolveDefinition({
+		dialecteConfig,
+		record: child,
+		parentDefinition,
+		parentRecord: parent,
+	})
 	return { child, parentDefinition, definition }
 }
 
@@ -122,16 +130,23 @@ function childDefinition(params: FormValueParams): {
 function namedBuiltin(params: {
 	dialecteConfig: DefinitionConfig
 	child: ResolvableRecord
+	parent: ResolvableRecord
 	parentDefinition: DeclarationDefinition | undefined
 	xsiType: string | undefined
 }): DataType | undefined {
-	const { dialecteConfig, child, parentDefinition, xsiType } = params
+	const { dialecteConfig, child, parent, parentDefinition, xsiType } = params
 	if (xsiType === undefined) return undefined
 	const named = readXsiType({ dialecteConfig, value: xsiType })
 	if (named === undefined || named.namespace !== XSD_NAMESPACE_URI) return undefined
 	const record = { ...child, attributes: [] }
-	if (!isXsiTypeAdmitted({ dialecteConfig, record, parentDefinition, typeName: named.clark }))
-		return undefined
+	const admitted = isXsiTypeAdmitted({
+		dialecteConfig,
+		record,
+		parentDefinition,
+		parentRecord: parent,
+		typeName: named.clark,
+	})
+	if (!admitted) return undefined
 	return { builtin: named.local }
 }
 
@@ -169,17 +184,19 @@ function xsiTypeIssue(params: {
 	dialecteConfig: DefinitionConfig
 	child: ResolvableRecord
 	parentDefinition: DeclarationDefinition | undefined
+	parentRecord: ResolvableRecord | undefined
 	value: string
 }): ValueIssue | undefined {
-	const { dialecteConfig, child, parentDefinition, value } = params
+	const { dialecteConfig, child, parentDefinition, parentRecord, value } = params
 	const typeName = readXsiType({ dialecteConfig, value })?.clark
 	if (typeName === undefined) return qualifiedNameIssue(value)
 	const record = { ...child, attributes: [] }
-	if (isXsiTypeAdmitted({ dialecteConfig, record, parentDefinition, typeName })) return undefined
+	if (isXsiTypeAdmitted({ dialecteConfig, record, parentDefinition, parentRecord, typeName }))
+		return undefined
 	return {
 		reason: 'datatype',
 		actual: normalizeWhiteSpace({ value, whiteSpace: 'collapse' }),
-		expected: admittedXsiTypes({ dialecteConfig, record, parentDefinition }),
+		expected: admittedXsiTypes({ dialecteConfig, record, parentDefinition, parentRecord }),
 	}
 }
 

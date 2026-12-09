@@ -1,5 +1,6 @@
 import { getAttributeRules } from './attribute-rules'
 import { admittedXsiTypes, isXsiTypeAdmitted, resolveDefinition } from './resolve-definition'
+import { twinConfig } from './resolve-definition.twin.fixtures'
 
 import { describe, expect } from 'vitest'
 
@@ -138,5 +139,41 @@ describe('getAttributeRules - a vendor homonym is no known element', () => {
 			isDefined: rules.isDefined,
 			isRequired: rules.isRequired,
 		}).toEqual(testCase.expected)
+	})
+})
+
+describe('resolveDefinition - a parent record that is a vendor homonym holds wildcard content', () => {
+	type TestCase = BaseTestCase & { parentRecord?: ResolvableRecord; expectedUri: string }
+
+	const twin: ResolvableRecord = {
+		tagName: 'Twin',
+		namespace: ext,
+		parent: { id: 'vp', tagName: 'P' },
+		attributes: [],
+	}
+	const vendorP: ResolvableRecord = {
+		tagName: 'P',
+		namespace: VENDOR,
+		parent: { id: 'cc2', tagName: 'CC_2' },
+		attributes: [],
+	}
+
+	const testCases: Record<string, TestCase> = {
+		'ext:Twin under v:P, the parent record given → the global ext declaration': {
+			parentRecord: vendorP,
+			expectedUri: ext.uri,
+		},
+		'ext:Twin under v:P, no parent record → the tag level, the parent read by name (guard)': {
+			expectedUri: defaultNamespace.uri,
+		},
+	}
+
+	runTestCases.generic<TestCase>(testCases, function readTwin(testCase) {
+		const definition = resolveDefinition({
+			dialecteConfig: twinConfig(),
+			record: twin,
+			parentRecord: testCase.parentRecord,
+		})
+		expect(definition?.namespace.uri).toBe(testCase.expectedUri)
 	})
 })

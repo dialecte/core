@@ -105,19 +105,21 @@ describe('stageAddChild', () => {
 			childPayload: { tagName: 'AAAA_1', attributes: { aAAAA_1: 'leaf' } },
 			expectedQueries: ['//default:AAA_1[@aAAA_1="l2"]/default:AAAA_1[@aAAAA_1="leaf"]'],
 		},
-		'a vendor child the leading wildcard admits → added beside the declared children': {
+		'a vendor child under a leading wildcard → exported first, before the declared children': {
 			sourceXml: /* xml */ `
 				<Root ${nsExt}>
 					<C aC="c">
 						<CC_2 ${customId}="cc2" aCC_2="parent">
-							<CCC_1 aCCC_1="declared" />
+							<CCC_1 aCCC_1="declared">
+								<CCCC_1 aCCCC_1="c" />
+							</CCC_1>
 						</CC_2>
 					</C>
 				</Root>
 			`,
 			parentRef: { tagName: 'CC_2', id: 'cc2' },
 			childPayload: { tagName: 'V', namespace: vendor, attributes: [] } as never,
-			expectedQueries: ['//default:CC_2[default:CCC_1[@aCCC_1="declared"]]/*[local-name()="V"]'],
+			expectedQueries: ['//default:CC_2/*[1][local-name()="V"]'],
 		},
 		'throws when parent does not exist': {
 			sourceXml: /* xml */ `<Root ${ns} />`,

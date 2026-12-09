@@ -24,7 +24,9 @@ export type { DefinitionConfig, ResolvableRecord } from './resolve-definition.ty
  * yet); a parent whose wildcard admits it, or no parent, gives the global declaration of that
  * namespace; a parent leaving it to the particle the record matches gives the tag level, the union,
  * lenient where the declarations differ. The parent is read at its tag level unless the caller gives
- * its resolved definition (`parentDefinition`, a top-down walk does). Then the record's `xsi:type`,
+ * its resolved definition (`parentDefinition`, a top-down walk does, and it wins), or its record
+ * (`parentRecord`): a parent record that is not its tag's element holds wildcard content, so the record
+ * takes the global declaration of its namespace. Then the record's `xsi:type`,
  * when its declaration admits the type, gives what the type lets it hold.
  * It takes a record, whose `parent` is always known (`null` for the root); a ref carries no parent,
  * so a caller holding one uses `query.getDefinition(ref)`, which fetches the record first.
@@ -35,12 +37,20 @@ export function resolveDefinition(params: {
 	dialecteConfig: DefinitionConfig
 	record: ResolvableRecord
 	parentDefinition?: DeclarationDefinition
+	/** The parent record, when the caller holds it: a parent that is not its tag's element holds wildcard content. */
+	parentRecord?: ResolvableRecord
 }): ResolvedDefinition | undefined {
-	const { dialecteConfig, record, parentDefinition } = params
+	const { dialecteConfig, record, parentDefinition, parentRecord } = params
 	const tagLevel = declaredTagLevel({ dialecteConfig, record })
 	if (tagLevel === undefined) return undefined
 
-	const declaration = declarationOf({ dialecteConfig, record, tagLevel, parentDefinition })
+	const declaration = declarationOf({
+		dialecteConfig,
+		record,
+		tagLevel,
+		parentDefinition,
+		parentRecord,
+	})
 	const typeName = xsiTypeOf({ dialecteConfig, record })
 	// the lenient tag level, where the parent leaves the declaration open: a type one of its declarations admits
 	const admitting =
@@ -80,6 +90,23 @@ export function declaredNamespaces(params: {
 }
 
 /**
+ * Whether the definition declares the tag several ways (its tag level lists `declarations`): only then does the
+ * parent decide which declaration applies (`resolveDefinition`).
+ *
+ * @internal
+ */
+export function isDeclaredSeveralWays(params: {
+	dialecteConfig: Pick<DefinitionConfig, 'definition'>
+	tagName: string
+}): boolean {
+	const { dialecteConfig, tagName } = params
+	return (
+		Object.hasOwn(dialecteConfig.definition, tagName) &&
+		dialecteConfig.definition[tagName].declarations !== undefined
+	)
+}
+
+/**
  * The types the record may name with xsi:type (Clark names): its declared type when named and not abstract, and its
  * variants; where its parent leaves the declaration open, those any declaration of the tag admits. The record's own
  * xsi:type is not read.
@@ -90,6 +117,8 @@ export function admittedXsiTypes(params: {
 	dialecteConfig: DefinitionConfig
 	record: ResolvableRecord
 	parentDefinition?: DeclarationDefinition
+	/** The parent record, when the caller holds it (`resolveDefinition`). */
+	parentRecord?: ResolvableRecord
 }): readonly string[] {
 	const admitted = declarationCandidates(params).flatMap((candidate) => [
 		...(candidate.type === undefined || candidate.abstractType ? [] : [candidate.type]),
@@ -109,6 +138,8 @@ export function isXsiTypeAdmitted(params: {
 	dialecteConfig: DefinitionConfig
 	record: ResolvableRecord
 	parentDefinition?: DeclarationDefinition
+	/** The parent record, when the caller holds it (`resolveDefinition`). */
+	parentRecord?: ResolvableRecord
 	typeName: string
 }): boolean {
 	const { typeName } = params
@@ -140,11 +171,18 @@ function declarationCandidates(params: {
 	dialecteConfig: DefinitionConfig
 	record: ResolvableRecord
 	parentDefinition?: DeclarationDefinition
+	parentRecord?: ResolvableRecord
 }): readonly DeclarationDefinition[] {
-	const { dialecteConfig, record, parentDefinition } = params
+	const { dialecteConfig, record, parentDefinition, parentRecord } = params
 	const tagLevel = declaredTagLevel({ dialecteConfig, record })
 	if (tagLevel === undefined) return []
-	const declaration = declarationOf({ dialecteConfig, record, tagLevel, parentDefinition })
+	const declaration = declarationOf({
+		dialecteConfig,
+		record,
+		tagLevel,
+		parentDefinition,
+		parentRecord,
+	})
 	return declaration === tagLevel
 		? [tagLevel, ...Object.values(tagLevel.declarations ?? {})]
 		: [declaration]
@@ -172,8 +210,13 @@ export function isDeclaredIn(params: {
 	return false
 }
 
-/** The record's tag level, when the record is that tag's element: no namespace yet, or one the tag is declared in. */
-function declaredTagLevel(params: {
+/**
+ * The record's tag level, when the record is that tag's element: no namespace yet, or one the tag is declared in.
+ * The one non-allocating read of what a record's tag may hold, for hot loops that need no declaration.
+ *
+ * @internal
+ */
+export function declaredTagLevel(params: {
 	dialecteConfig: DefinitionConfig
 	record: ResolvableRecord
 }): ElementDefinition | undefined {
@@ -193,14 +236,21 @@ function declarationOf(params: {
 	record: ResolvableRecord
 	tagLevel: ElementDefinition
 	parentDefinition?: DeclarationDefinition
+	parentRecord?: ResolvableRecord
 }): DeclarationDefinition {
-	const { dialecteConfig, record, tagLevel, parentDefinition } = params
+	const { dialecteConfig, record, tagLevel, parentDefinition, parentRecord } = params
 	const declarations = tagLevel.declarations
 	if (declarations === undefined) return tagLevel
 
-	const parent =
-		parentDefinition ??
-		(record.parent ? dialecteConfig.definition[record.parent.tagName] : undefined)
+	// a parent record that is not its tag's element holds wildcard content: its namespace's global declaration
+	const vendorParent =
+		parentDefinition === undefined &&
+		parentRecord !== undefined &&
+		declaredTagLevel({ dialecteConfig, record: parentRecord }) === undefined
+	const parent = vendorParent
+		? undefined
+		: (parentDefinition ??
+			(record.parent ? dialecteConfig.definition[record.parent.tagName] : undefined))
 	const held = parent?.children.details[record.tagName]?.declarations
 	if (held !== undefined) {
 		const namespaces = Object.keys(held)

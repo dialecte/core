@@ -16,6 +16,7 @@ import type {
 	AttributesValueObjectOf,
 	TransactionHooks,
 } from '@/types'
+import type { ResolvableRecord } from '@/utils/resolve-definition'
 import type { NamespaceLookup } from '@/utils/xsi-type'
 
 /**
@@ -39,6 +40,8 @@ export function standardizeRecord<
 	hooks?: TransactionHooks<GenericConfig>
 	/** The namespaces in scope where a parsed element stands; absent, the engine table (`storedNamespaceLookup`). */
 	namespaceOf?: NamespaceLookup
+	/** The parent record, when the caller holds it (an import's open parent): a vendor parent holds wildcard content. */
+	parentRecord?: ResolvableRecord
 	record: {
 		tagName: GenericElement
 		attributes?:
@@ -46,7 +49,7 @@ export function standardizeRecord<
 			| AttributeInputOf<GenericConfig, GenericElement>[]
 	} & Omit<Partial<RawRecord<GenericConfig, GenericElement>>, 'attributes'>
 }): RawRecord<GenericConfig, GenericElement> {
-	const { dialecteConfig, hooks, record } = params
+	const { dialecteConfig, hooks, parentRecord, record } = params
 	const { id, tagName, attributes, namespace, value } = record
 
 	const recordId = id ?? crypto.randomUUID()
@@ -82,7 +85,11 @@ export function standardizeRecord<
 
 	// as declared under this parent: a homonym's attributes differ from one parent to another; the namespace as
 	// given - a created record has none yet, its parent decides it
-	const definition = resolveDefinition({ dialecteConfig, record: { ...inputRecord, namespace } })
+	const definition = resolveDefinition({
+		dialecteConfig,
+		record: { ...inputRecord, namespace },
+		parentRecord,
+	})
 	const standardAttributeNames = definition?.attributes.sequence ?? []
 
 	// Keep provided attributes only — the store stays faithful to the source, with one

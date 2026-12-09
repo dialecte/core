@@ -62,20 +62,22 @@ function writeElement(params: {
 }): void {
 	const { writer, record, index, config } = params
 	writer.openElement({ record })
-	const children = orderByConfigSequence({
-		parentTagName: record.tagName,
-		children: record.children,
-		childrenConfig: config.children,
-		definition: config.definition,
-	})
-	for (const child of children) {
+	const childRecords = record.children.map(function childRecordOf(child) {
 		const childRecord = index.get(child.id)
 		invariant(childRecord, {
 			detail: `Parent '${record.tagName}' references non-existent child '${child.tagName}' (id: ${child.id})`,
 			key: 'EXPORT_ORPHAN_CHILD_REF',
 			ref: { tagName: record.tagName, id: record.id },
 		})
-		writeElement({ writer, record: childRecord, index, config })
-	}
+		return childRecord
+	})
+	const children = orderByConfigSequence({
+		parentTagName: record.tagName,
+		parentNamespaceUri: record.namespace.uri,
+		children: childRecords,
+		childrenConfig: config.children,
+		definition: config.definition,
+	})
+	for (const child of children) writeElement({ writer, record: child, index, config })
 	writer.closeElement()
 }

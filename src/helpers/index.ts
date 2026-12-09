@@ -1,5 +1,6 @@
 export * from './constant'
 export * from './guard'
+export * from './same-element-kind'
 export * from './converter'
 export * from './standardizing'
 export * from './assert-fixed'
