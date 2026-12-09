@@ -6,7 +6,7 @@ export type AvailableElement = (typeof ELEMENT_NAMES)[number]
 
 export type AttributesA = {
 	aA: string
-	bA?: 'x' | 'y' | 'z' | (string & {})
+	bA?: 'x' | 'y' | 'z'
 	'ext:cA'?: string
 }
 

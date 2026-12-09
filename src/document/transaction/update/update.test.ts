@@ -37,8 +37,8 @@ describe('stageUpdate', () => {
 				</Root>
 			`,
 			targetRef: { tagName: 'A', id: 'element-a' },
-			updateParams: { attributes: { aA: 'a', bA: 'b' } },
-			expectedQueries: ['//default:A[@aA="a"][@bA="b"]'],
+			updateParams: { attributes: { aA: 'a', bA: 'z' } },
+			expectedQueries: ['//default:A[@aA="a"][@bA="z"]'],
 			unexpectedQueries: ['//default:A[@aA="x"]', '//default:A[@bA="y"]'],
 		},
 		'optional attribute set to null → attribute removed': {
@@ -92,8 +92,8 @@ describe('stageUpdate', () => {
 				</Root>
 			`,
 			targetRef: { tagName: 'A', id: 'element-a' },
-			updateParams: { attributes: { bA: 'new-attr' } },
-			expectedQueries: ['//default:A[@aA="existing"][@bA="new-attr"]'],
+			updateParams: { attributes: { bA: 'x' } },
+			expectedQueries: ['//default:A[@aA="existing"][@bA="x"]'],
 		},
 		'update one attribute → unchanged attributes unaffected': {
 			sourceXml: /* xml */ `
@@ -102,8 +102,8 @@ describe('stageUpdate', () => {
 				</Root>
 			`,
 			targetRef: { tagName: 'A', id: 'element-a' },
-			updateParams: { attributes: { bA: 'changed' } },
-			expectedQueries: ['//default:A[@aA="keep"][@bA="changed"]'],
+			updateParams: { attributes: { bA: 'z' } },
+			expectedQueries: ['//default:A[@aA="keep"][@bA="z"]'],
 			unexpectedQueries: ['//default:A[@bA="change"]'],
 		},
 	}

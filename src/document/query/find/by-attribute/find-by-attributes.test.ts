@@ -1,6 +1,6 @@
 import { matchesAttributeFilter } from './find-by-attributes'
 
-import { describe, expect } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { CUSTOM_RECORD_ID_ATTRIBUTE } from '@/helpers/constant'
 import {
@@ -12,6 +12,8 @@ import {
 } from '@/test'
 
 import type { FilterAttributes } from './find-by-attributes.types'
+import type { ChildAttributesOf } from '@/document/transaction/create/create.types'
+import type { UpdateParams } from '@/document/transaction/update/update.types'
 import type {
 	ActParams,
 	ActResult,
@@ -20,7 +22,7 @@ import type {
 	TestCases,
 	TestDialecteConfig,
 } from '@/test'
-import type { TrackedRecord } from '@/types'
+import type { AttributesValueObjectOf, FullAttributeObjectOf } from '@/types'
 
 // ---------------------------------------------------------------------------
 // findByAttributes — requires DB via createTestDialecte
@@ -321,7 +323,7 @@ describe('matchesAttributeFilter', () => {
 			type: 'tracked',
 			record: {
 				tagName: 'A',
-				attributes: tc.attributes as TrackedRecord<TestDialecteConfig, 'A'>['attributes'],
+				attributes: tc.attributes as FullAttributeObjectOf<TestDialecteConfig, 'A'>[],
 			},
 		})
 		const result = matchesAttributeFilter({
@@ -333,4 +335,64 @@ describe('matchesAttributeFilter', () => {
 	}
 
 	runTestCases.generic(testCases, act)
+})
+
+// ---------------------------------------------------------------------------
+// A closed attribute type: what a record holds is closed, what a filter looks for stays open
+// ---------------------------------------------------------------------------
+
+// A's `bA` is the test schema's enumeration x | y | z, generated closed.
+describe('findByAttributes - a filter on a closed attribute', () => {
+	type Filter = FilterAttributes<TestDialecteConfig, 'A'>
+	type Written = AttributesValueObjectOf<TestDialecteConfig, 'A'>
+
+	it('a value of the enumeration, or several -> a filter', () => {
+		expectTypeOf<Filter>().not.toBeAny()
+		expectTypeOf<{ bA: 'x' }>().toExtend<Filter>()
+		expectTypeOf<{ bA: ['x', 'y'] }>().toExtend<Filter>()
+		expectTypeOf<{ bA: undefined }>().toExtend<Filter>()
+	})
+
+	it('a value outside the enumeration, alone or among several -> still a filter', () => {
+		expectTypeOf<{ bA: 'other' }>().toExtend<Filter>()
+		expectTypeOf<{ bA: ['x', 'other'] }>().toExtend<Filter>()
+		expectTypeOf<{ bA: string }>().toExtend<Filter>()
+		expectTypeOf<{ bA: string[] }>().toExtend<Filter>()
+		expectTypeOf<{ aA: 'q'; bA: 'other' }>().toExtend<Filter>()
+	})
+
+	it('a value outside the enumeration -> not what a record holds', () => {
+		expectTypeOf<{ aA: string; bA: 'other' }>().not.toExtend<Written>()
+		expectTypeOf<{ aA: string; bA: 'x' }>().toExtend<Written>()
+	})
+
+	it('a value outside the enumeration, written by update or by the value object of addChild -> refused, and a read gives the enumeration', () => {
+		type Updated = NonNullable<UpdateParams<TestDialecteConfig, 'A'>['attributes']>
+		type Added = ChildAttributesOf<TestDialecteConfig, 'A', 'Root'>
+		expectTypeOf<{ bA: 'other' }>().not.toExtend<Updated>()
+		expectTypeOf<{ bA: 'x' }>().toExtend<Updated>()
+		expectTypeOf<{ aA: string; bA: 'other' }>().not.toExtend<Added>()
+		expectTypeOf<{ aA: string; bA: 'x' }>().toExtend<Added>()
+		expectTypeOf<Written['bA']>().toEqualTypeOf<'x' | 'y' | 'z' | undefined>()
+	})
+
+	it('a number on the enumerated attribute -> not a filter', () => {
+		expectTypeOf<{ bA: 3 }>().not.toExtend<Filter>()
+		expectTypeOf<{ bA: [3] }>().not.toExtend<Filter>()
+	})
+
+	it('a type no element may take, named in a filter -> not a filter', () => {
+		type DddFilter = FilterAttributes<TestDialecteConfig, 'DDD_2'>
+		expectTypeOf<{ 'xsi:type': 'bogus' }>().not.toExtend<DddFilter>()
+		expectTypeOf<{ 'xsi:type': ['bogus'] }>().not.toExtend<DddFilter>()
+	})
+
+	it('a value object of any element -> a filter, in code generic over the element', () => {
+		function asFilter<Element extends 'A'>(
+			attributes: Partial<AttributesValueObjectOf<TestDialecteConfig, Element>>,
+		): FilterAttributes<TestDialecteConfig, Element> {
+			return attributes
+		}
+		expectTypeOf(asFilter).toBeFunction()
+	})
 })

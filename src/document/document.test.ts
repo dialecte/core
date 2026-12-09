@@ -137,7 +137,7 @@ describe('Document — a transaction that throws after staging writes', () => {
 	}
 
 	function updateBa(tx: Transaction<TestDialecteConfig>) {
-		return tx.update({ tagName: 'A', id: 'a1' }, { attributes: { bA: 'after' } })
+		return tx.update({ tagName: 'A', id: 'a1' }, { attributes: { bA: 'y' } })
 	}
 
 	function deleteAa2(tx: Transaction<TestDialecteConfig>) {
@@ -171,15 +171,15 @@ describe('Document — a transaction that throws after staging writes', () => {
 			{
 				sourceXml: /* xml */ `
 					<Root ${ns}>
-						<A ${customId}="a1" aA="x" bA="before">
+						<A ${customId}="a1" aA="x" bA="x">
 							<AA_1 aAA_1="kept" />
 						</A>
 					</Root>
 				`,
 				run: 'transaction',
 				stage: updateBa,
-				expectedQueries: ['//default:A[@aA="x"][@bA="after"]'],
-				unexpectedQueries: ['//default:A[@bA="before"]'],
+				expectedQueries: ['//default:A[@aA="x"][@bA="y"]'],
+				unexpectedQueries: ['//default:A[@bA="x"]'],
 			},
 		'transaction: a delete staged, then a throw → document unchanged; the next transaction deletes it':
 			{
@@ -216,15 +216,15 @@ describe('Document — a transaction that throws after staging writes', () => {
 			{
 				sourceXml: /* xml */ `
 					<Root ${ns}>
-						<A ${customId}="a1" aA="x" bA="before">
+						<A ${customId}="a1" aA="x" bA="x">
 							<AA_1 aAA_1="kept" />
 						</A>
 					</Root>
 				`,
 				run: 'prepare',
 				stage: updateBa,
-				expectedQueries: ['//default:A[@aA="x"][@bA="after"]'],
-				unexpectedQueries: ['//default:A[@bA="before"]'],
+				expectedQueries: ['//default:A[@aA="x"][@bA="y"]'],
+				unexpectedQueries: ['//default:A[@bA="x"]'],
 			},
 		'prepare: a delete staged, then a throw → document unchanged; the next transaction deletes it':
 			{
