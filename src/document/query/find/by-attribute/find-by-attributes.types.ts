@@ -13,11 +13,22 @@ export type FilterAttributes<
 > =
 	'xsi:type' extends AttributesOf<GenericVersion, GenericElement>
 		? MemberFiltersFor<AttributesValueObjectOf<GenericVersion, GenericElement>>
-		: {
-				[K in AttributesOf<GenericVersion, GenericElement>]?:
-					| AttributesValueObjectOf<GenericVersion, GenericElement>[K]
-					| Array<AttributesValueObjectOf<GenericVersion, GenericElement>[K]>
-			}
+		:
+				| Partial<AttributesValueObjectOf<GenericVersion, GenericElement>>
+				| {
+						[K in AttributesOf<GenericVersion, GenericElement>]?:
+							| OpenFilterValue<AttributesValueObjectOf<GenericVersion, GenericElement>[K]>
+							| Array<OpenFilterValue<AttributesValueObjectOf<GenericVersion, GenericElement>[K]>>
+				  }
+
+/**
+ * A filter looks for a value; it does not write one. A string-literal type a dialecte closes (the schema's enumeration)
+ * keeps accepting any string here: the document may hold a value outside the enumeration, and finding it is a
+ * legitimate question. The hint `string & {}` keeps the literals suggested. Every other type is as it is.
+ */
+type OpenFilterValue<GenericValue> = GenericValue extends string
+	? GenericValue | (string & {})
+	: GenericValue
 
 /** An element that may take another type: a filter per member, any part of a member, or several types named. */
 type MemberFiltersFor<GenericAttributes> =
@@ -29,7 +40,7 @@ type MemberFiltersFor<GenericAttributes> =
 type MemberFiltersOf<GenericAttributes> = {
 	[K in keyof GenericAttributes]?: K extends 'xsi:type'
 		? GenericAttributes[K]
-		: GenericAttributes[K] | Array<GenericAttributes[K]>
+		: OpenFilterValue<GenericAttributes[K]> | Array<OpenFilterValue<GenericAttributes[K]>>
 }
 
 /**
@@ -39,7 +50,7 @@ type MemberFiltersOf<GenericAttributes> = {
 type SeveralTypesFilterOf<GenericAttributes> = {
 	[K in keyof GenericAttributes & string]?: K extends 'xsi:type'
 		? Array<NonNullable<GenericAttributes[K]>>
-		: GenericAttributes[K] | Array<GenericAttributes[K]>
+		: OpenFilterValue<GenericAttributes[K]> | Array<OpenFilterValue<GenericAttributes[K]>>
 }
 
 /**
