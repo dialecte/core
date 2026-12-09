@@ -1,5 +1,0 @@
-### Changed
-
-- **Breaking** - `tx.addChild`, `tx.any.addChild`, `tx.ensureChild` and `tx.any.ensureChild` (when they create) refuse a child its parent does not admit, by the rule `tx.move` applies (`INVALID_PARENT_CHILD`, detail `<parent> may not hold <tag>`, wildcard holders included): a tag the definition knows only under a parent its definition lists or a wildcard holder of its namespace; content the definition does not know where a wildcard of the parent admits its namespace; nothing under a parent the definition does not know. The refusal comes before anything is staged: a caller that catches it and lets the transaction commit writes nothing.
-- `tx.deepClone` copies stored records as they are: their placement is not checked. Import does not check placement either; that belongs to document validation.
-- Migration: put a known element under a parent its definition lists, or declare the parent a wildcard holder (`wildcardHolders`); put vendor content under a parent whose wildcard admits its namespace.

@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-09
+
+Core 0.21.0: placement and occurrence limits on `addChild` / `ensureChild`, elements judged by their namespace, closed attribute value types in the test dialecte (breaking: see Changed).
+
+### Changed
+
+- **Breaking** - `tx.addChild`, `tx.any.addChild`, `tx.ensureChild` and `tx.any.ensureChild` (when they create) refuse a child its parent does not admit, by the rule `tx.move` applies (`INVALID_PARENT_CHILD`, detail `<parent> may not hold <tag>`, wildcard holders included): a tag the definition knows only under a parent its definition lists or a wildcard holder of its namespace; content the definition does not know where a wildcard of the parent admits its namespace; nothing under a parent the definition does not know. The refusal comes before anything is staged: a caller that catches it and lets the transaction commit writes nothing.
+- **Breaking** - the test dialecte that `@dialecte/core/test` exports is regenerated on `@dialecte/create` 0.3.0, which types an attribute closed when its schema closes the value set: `bA` of `A` is `'x' | 'y' | 'z'`, so a write naming another value does not compile. Migration: write one of the three values. A value in a document outside the enumeration is still read as it is stored.
+- **Breaking** for library copies: `STORAGE_KINDS_VERSION` is 21 (0.20.0: 20): the shared shape gained `FilterAttributes`' open values, so a copy of the library at another version finds no storage kind (`PROJECT_STORAGE_NOT_REGISTERED`). The stored data is not affected. Migration: load one version of core per page.
+- **Breaking** - `tx.addChild`, `tx.any.addChild`, `tx.ensureChild` and `tx.any.ensureChild` (when they create) refuse a declared child past its `maxOccurs` under its parent (`MAX_OCCURRENCES_REACHED`, detail `<parent> may hold at most <max> <tag> and already holds <n>`), before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. The count is the parent's children of that tag in its namespace, staged ones included; wildcard content is never capped or counted. `tx.move` refuses with the same detail, which replaces its former `<parent> already holds <n> <tag>, the most it may`. `tx.deepClone` and import copy stored records as they are, uncapped.
+- **Breaking** - a record in a namespace its tag is not declared in (a vendor homonym `v:B`, a dialecte-namespace homonym `ext:B` where only the default namespace declares `B`, an element reset by `xmlns=""`) is an element the definition does not know. `query.getDefinition`, `resolveDefinition`, `admittedXsiTypes`, `isXsiTypeAdmitted` and `getAttributeRules` (`isKnownElement` false) answer for it as for an unknown tag, by namespace URI, never by prefix. Export injects none of the tag's `fixed` or `required` attributes into it. Import keeps such a record in a dialecte namespace verbatim, without `afterStandardizedRecord`, as it already kept a foreign-namespace one. `tx.addChild` and `tx.move` refuse every child under it (`INVALID_PARENT_CHILD`), a known child and vendor content alike, a reorder within it included, as under an unknown vendor element; so does `tx.ensureChild` when it would create (an existing matching child under it is still returned). The test helpers' `assertValidXml` judges no attribute or child of such an element; its namespace is still reported.
+- **Breaking** - `findDescendants` and `findDescendantsOfEach` answer a collected tag the definition knows only for its own element: its tag in a namespace the definition declares it in. A homonym in another namespace (a vendor `v:B`, `ext:B` where only the default namespace declares `B`) is no longer collected. A collected tag the definition does not know is still matched by name.
+- `tx.deepClone` copies stored records as they are: their placement is not checked. Import does not check placement either; that belongs to document validation.
+- Migration: put a known element under a parent its definition lists, or declare the parent a wildcard holder (`wildcardHolders`); put vendor content under a parent whose wildcard admits its namespace.
+- `FilterAttributes` keeps accepting any string for an attribute whose type is closed: a filter looks for a value, it does not write one, and a document may hold a value outside the enumeration.
+- Migration: write a document within its definition's `maxOccurs` (delete a child before adding its replacement, or add under another parent that admits it).
+- Migration: place known children under the dialecte's own element, not a homonym of another namespace; read a vendor element's attributes as stored. To put vendor content under a vendor element whose local name matches a definition tag, build that subtree by import (a whole document) or clone it from one, not with `addChild`.
+- Migration: to reach homonyms, read by tag (`getRecordsByTagName`) or walk children (`getChildren`); both still answer them. A check built on `findDescendants` no longer counts a vendor homonym as the dialecte's element: a tolerance kept for a uniqueness violation that a look-alike caused goes stale, and must be removed.
+- `orderByConfigSequence` takes `parentNamespaceUri?`, and its nodes may carry `namespace?`: a vendor parent keeps its children's order, and a record is placed by its own namespace. Additive.
+- `resolveDefinition`, `admittedXsiTypes` and `isXsiTypeAdmitted` take `parentRecord?`, the parent record: under a parent that is not its tag's element, the record takes the global declaration of its namespace. `parentDefinition` wins when both are given. Additive.
+- `FormValueParams` takes `namespace?`, the child's namespace; the `xsiType` target carries `parentRecord?`. Additive.
+
+### Added
+
+- `sameElementKind({ left, right })` (`@dialecte/core/helpers`): whether two records are the same element kind, the same tag in the same namespace URI. A ref is no element kind; the JSDoc of `isRecordOf`, `isChildOf`, `isParentOf` and `AnyRelationship` says so.
+
+### Fixed
+
+- `tx.move` no longer caps or counts wildcard content by a declared child's local name: a vendor element moves under a parent whose declared children of that name are at their max, and vendor homonyms no longer count against a declared child moved in.
+- `tx.ensureChild` and `tx.any.ensureChild` match only existing children in the namespace the new child would take: a vendor `v:CCC_2` beside no `CCC_2` no longer answers `ensureChild(CCC_2)`. An id held by a child of another namespace is refused with `INVALID_PARENT_CHILD`, never returned or created twice.
+- An `xsi:type` update on an element the definition does not know no longer reports its children as left content.
+- Export: undeclared content under a parent with a wildcard - an unknown tag, or a homonym of a declared child in another namespace - is written at the wildcard admitting its namespace, no longer after the declared children of its tag; a vendor parent's children are written as they are. The streaming export reads a wildcard parent's children before writing them: in its first read when they fit one batch, else in one `{ id, uri }` pass per batch.
+- `tx.move` places and reorders by element kind: a declared child goes after the last sibling of its kind, its `before` must be of its kind, and a homonym in another namespace is neither. Undeclared content may go `before` any child, and a reorder among it is staged.
+- `findDescendants` reads below vendor content and below a child a parent's wildcard may hold: a collected element under a vendor element is found.
+- `query.getDefinition` resolves a tag declared several ways under a vendor parent to its namespace's global declaration; a form value under a vendor parent is judged by it when `FormValueParams.namespace` is given. Import standardizing hands the open parent record to `resolveDefinition` too.
+
 ## [0.20.0] - 2026-12-05
 
 Core 0.20.0: a known tag sits only under its definition parents (breaking: see Changed); new `wildcardHolders` config.
