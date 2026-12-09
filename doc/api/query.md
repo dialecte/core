@@ -558,7 +558,7 @@ definition?.attributes.details.aAAA_1?.required
 // → whether `aAAA_1` is required under THIS parent (AA_1 vs AA_2, when the schema declares AAA_1 differently under each)
 ```
 
-Returns `undefined` when the ref points at no record or at a tag the dialecte does not know. When you already hold the record, the synchronous `resolveDefinition({ dialecteConfig, record })` from `@dialecte/core/utils` gives the same answer without a lookup.
+Returns `undefined` when the ref points at no record, at a tag the dialecte does not know, or at a record in a namespace its tag is not declared in (a vendor or dialecte-namespace homonym: it is not the dialecte's element). When you already hold the record, the synchronous `resolveDefinition({ dialecteConfig, record })` from `@dialecte/core/utils` gives the same answer without a lookup.
 
 ### Schema defaults — the `defaults` option
 

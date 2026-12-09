@@ -1146,6 +1146,23 @@ describe('xsi:type - one stored form', () => {
 				refusedWith: 'XSI_TYPE_CHANGE_LEAVES_CONTENT',
 				leftOver: { attributes: [], children: ['DDD_1'] },
 			},
+			'a new type on a vendor homonym (v:DD_1) holding a vendor child → accepted, nothing judged': {
+				sourceXml: /* xml */ `
+					<Root ${ns}>
+						<F aF="f">
+							<FE_1 aFE_1="fe1">
+								<FE_2 aFE_1="fe2">
+									<v:DD_1 xmlns:v="urn:vendor" ${CUSTOM_RECORD_ID_ATTRIBUTE}="s"><v:W /></v:DD_1>
+									<FZ_1 aFZ_1="z2" />
+								</FE_2>
+								<FZ_1 aFZ_1="z1" />
+							</FE_1>
+						</F>
+					</Root>
+				`,
+				attributes: { 'xsi:type': 'tDD_1B' },
+				expectedQueries: ['//*[local-name()="DD_1" and namespace-uri()="urn:vendor"][@xsi:type]'],
+			},
 			'a new type, the attribute it does not have cleared in the same update → accepted': {
 				sourceXml: square,
 				attributes: { 'xsi:type': 'tDD_1B', dDD_1: undefined },
@@ -1183,7 +1200,7 @@ describe('xsi:type - one stored form', () => {
 				)
 			})
 			if (testCase.refusedWith === undefined) {
-				await written
+				await expect(written).resolves.toBeUndefined()
 				return {}
 			}
 			const cause = {

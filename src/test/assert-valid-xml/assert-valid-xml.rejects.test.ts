@@ -70,6 +70,21 @@ describe('createXmlSchemaAssertions › assertValidXml', () => {
 			)
 		})
 
+		it('an element reset to no namespace is judged by no definition: its namespace reported, its attributes not', () => {
+			const xml = /* xml */ `
+				<Root ${XMLNS_DEFAULT_NAMESPACE} root="1">
+					<A xmlns="" aA="VALID" zz="1" />
+				</Root>
+			`
+			const message = captureErrorMessage(() =>
+				assertValidXml({ xml, label: 'snippet', requireComplete: false }),
+			)
+			expect({
+				namespace: message.includes('[namespace] <A> under <Root>'),
+				attribute: message.includes("[attribute] <A> has unknown attribute 'zz'"),
+			}).toEqual({ namespace: true, attribute: false })
+		})
+
 		it('an element in the default namespace under a parent that has none, told apart from no namespace', () => {
 			const xml = /* xml */ `
 				<Root root="1">

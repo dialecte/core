@@ -6,7 +6,8 @@ import type { AnyDialecteConfig, AnyRawRecord, ResolvedDefinition } from '@/type
 /**
  * The parent's definition must admit the child (`isChildAdmitted`: declared in its namespace; a tag the definition
  * knows only under the parents it lists or a wildcard holder; unknown content where a wildcard admits its namespace).
- * A parent with no definition admits nothing. Throws `INVALID_PARENT_CHILD`, read before anything is staged; returns the
+ * A parent with no definition - a tag the definition does not know, or in a namespace its tag is not declared in -
+ * admits nothing. Throws `INVALID_PARENT_CHILD`, read before anything is staged; returns the
  * parent's definition.
  *
  * @internal one placement check for the transaction verbs that put a record under a parent (move, addChild)

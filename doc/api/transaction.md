@@ -27,10 +27,10 @@ await doc.transaction(async (tx) => {
 })
 ```
 
-The lookup is always scoped to `parentRef`'s own direct children — it never matches an element elsewhere in the document. Lookup strategy (in order):
+The lookup is always scoped to `parentRef`'s own direct children — it never matches an element elsewhere in the document — and to those in the namespace the new child would take: the `namespace` given, else the one its parent declares the tag in. A same-name child of another namespace (a vendor `v:CCC_2` beside a `CCC_2`) is another element and never matches. Lookup strategy (in order):
 
 1. **Non-empty attributes** → first direct child matching the attribute filter.
-2. **No attributes, id present** → first direct child with that id.
+2. **No attributes, id present** → the direct child with that id; one held in another namespace is refused with `INVALID_PARENT_CHILD` (its detail names both namespaces), never returned nor created a second time.
 3. **No attributes, no id (singleton)** → first existing direct child with that tag name.
 4. **No match** → creates via `addChild`.
 
@@ -70,7 +70,7 @@ A prefixed authored `name` (e.g. `ext:cAA_1`) throws `PREFIXED_ATTRIBUTE_NAME`. 
 
 The type the child names with `xsi:type` is checked: an element whose declared type is abstract must name one (`XSI_TYPE_REQUIRED`), and only a type it may take is accepted (`XSI_TYPE_NOT_ADMITTED`). See [`xsi:type` values](/guide/development/utils#xsi-type-values).
 
-The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it, or a parent the definition does not know, refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing.
+The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it, or a parent the definition does not know, refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. A parent in a namespace its tag is not declared in - a vendor `v:B`, or `ext:B` where only the default namespace declares `B` - is an element the definition does not know: it holds nothing new, a known child and vendor content alike (`ensureChild` refuses only when it would create: an existing matching child is still returned), and a reorder within it is refused too. Its subtree arrives by import or clone, as it is.
 
 A declared child is capped at its `maxOccurs` under its parent: a parent already holding as many children of that tag as it may refuses one more with `MAX_OCCURRENCES_REACHED`, before anything is staged. The count is the parent's children of that tag in its namespace, those staged earlier in the transaction included; wildcard content of the same local name in another namespace is never counted, and is never capped itself (a wildcard's own `maxOccurs` is not checked here; that belongs to document validation). `move` applies the same cap (see [move](#move)).
 
