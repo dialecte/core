@@ -16,7 +16,8 @@ import type { AnyDialecteConfig, AnyRawRecord, ResolvedDefinition } from '@/type
  */
 export async function assertBelowMaxOccurrences<GenericConfig extends AnyDialecteConfig>(params: {
 	context: Context<GenericConfig>
-	definition: ResolvedDefinition
+	/** The parent's definition; none under a parent the definition does not know, whose content is never capped. */
+	definition: ResolvedDefinition | undefined
 	parent: Pick<AnyRawRecord, 'id' | 'tagName' | 'children'>
 	/** The child placed; `id` is left out of the count (a record moved within its parent). */
 	child: { id?: string; tagName: string; namespaceUri: string }
@@ -24,6 +25,7 @@ export async function assertBelowMaxOccurrences<GenericConfig extends AnyDialect
 	const { context, definition, parent, child } = params
 	const { dialecteConfig } = context
 	const { tagName, namespaceUri } = child
+	if (definition === undefined) return
 	if (!isDeclaredChild({ dialecteConfig, definition, tagName, namespaceUri })) return
 	const max = childOccurrences({ definition })[tagName]?.max
 	if (max === undefined) return

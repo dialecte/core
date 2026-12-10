@@ -90,11 +90,11 @@ export async function stageMove<
 }
 
 /**
- * The new parent's definition must admit the moved element (`isChildAdmitted`: declared in its namespace; a tag the
- * definition knows only under the parents it lists or a wildcard holder; unknown content where a wildcard admits its
- * namespace) and hold fewer of it than it may when it is a declared child (`assertBelowMaxOccurrences`: wildcard
- * content is never capped; the moved record is not counted when it stays under that parent). `true` when the moved
- * record is the new parent's declared child (`isDeclaredChild`), `false` for undeclared content.
+ * The new parent must admit the moved element (`assertChildAdmitted`: by its definition, or, under a parent the
+ * definition does not know, content the definition does not know) and hold fewer of it than it may when it is a
+ * declared child (`assertBelowMaxOccurrences`: wildcard content and content under an unknown parent are never capped;
+ * the moved record is not counted when it stays under that parent). `true` when the moved record is the new parent's
+ * declared child (`isDeclaredChild`), `false` for undeclared content - every child of an unknown parent.
  */
 async function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	context: Context<GenericConfig>
@@ -115,12 +115,16 @@ async function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(param
 		parent: newParent,
 		child: { id: record.id, tagName: record.tagName, namespaceUri: record.namespace.uri },
 	})
-	return isDeclaredChild({
-		dialecteConfig: context.dialecteConfig,
-		definition,
-		tagName: record.tagName,
-		namespaceUri: record.namespace.uri,
-	})
+	// under a parent the definition does not know, every child is undeclared content
+	return (
+		definition !== undefined &&
+		isDeclaredChild({
+			dialecteConfig: context.dialecteConfig,
+			definition,
+			tagName: record.tagName,
+			namespaceUri: record.namespace.uri,
+		})
+	)
 }
 
 /**
