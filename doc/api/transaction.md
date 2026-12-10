@@ -70,7 +70,7 @@ A prefixed authored `name` (e.g. `ext:cAA_1`) throws `PREFIXED_ATTRIBUTE_NAME`. 
 
 The type the child names with `xsi:type` is checked: an element whose declared type is abstract must name one (`XSI_TYPE_REQUIRED`), and only a type it may take is accepted (`XSI_TYPE_NOT_ADMITTED`). See [`xsi:type` values](/guide/development/utils#xsi-type-values).
 
-The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it, or a parent the definition does not know, refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. A parent in a namespace its tag is not declared in - a vendor `v:B`, or `ext:B` where only the default namespace declares `B` - is an element the definition does not know: it holds nothing new, a known child and vendor content alike (`ensureChild` refuses only when it would create: an existing matching child is still returned), and a reorder within it is refused too. Its subtree arrives by import or clone, as it is.
+The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. A parent the definition does not know - an unknown tag `v:Y`, or a tag in a namespace it is not declared in: a vendor `v:B`, or `ext:B` where only the default namespace declares `B` - holds content the definition does not know, at any depth: an unknown tag, or a homonym in a namespace its tag is not declared in (`v:X`, `v:CCC_1`, `ext:B`). It refuses a tag the definition knows in a namespace it declares it in (`CCC_1`, `ext:BB_3`); `ensureChild` refuses only when it would create: an existing matching child is still returned. Content under such a parent is never capped, and `move` places and reorders it there as wildcard content.
 
 A declared child is capped at its `maxOccurs` under its parent: a parent already holding as many children of that tag as it may refuses one more with `MAX_OCCURRENCES_REACHED`, before anything is staged. The count is the parent's children of that tag in its namespace, those staged earlier in the transaction included; wildcard content of the same local name in another namespace is never counted, and is never capped itself (a wildcard's own `maxOccurs` is not checked here; that belongs to document validation). `move` applies the same cap (see [move](#move)).
 
@@ -176,7 +176,7 @@ parent. Reads inside the transaction see the new tree, and undo restores the par
 | ---------------------------------------------------------------------------------------- | ------------------------- |
 | the element or the new parent not found, or deleted earlier in the transaction           | `ELEMENT_NOT_FOUND`       |
 | the root element                                                                         | `PROTECTED_ROOT`          |
-| a new parent whose definition does not admit the element (see below)                     | `INVALID_PARENT_CHILD`    |
+| a new parent that does not admit the element (see below)                                 | `INVALID_PARENT_CHILD`    |
 | a new parent already holding as many children of that tag as it may, as a declared child | `MAX_OCCURRENCES_REACHED` |
 | a new parent that is the element or one of its descendants                               | `MOVE_INTO_OWN_SUBTREE`   |
 | a `before` that is no child of the new parent with the element's tag                     | `MOVE_BEFORE_NOT_SIBLING` |
@@ -188,7 +188,9 @@ leaving its old parent is not refused, as with `delete`. Core admits the element
 - or the definition does not know the element (no tag of that local name declared in that namespace) and a wildcard
   of the new parent admits its namespace (`##other` admits no namespace of the parent's own);
 - or the new parent is a wildcard holder of the element's namespace (`wildcardHolders`, see
-  [defineDialecte](/api/dialecte#wildcard-holders)) and its wildcard admits that namespace.
+  [defineDialecte](/api/dialecte#wildcard-holders)) and its wildcard admits that namespace;
+- or the definition does not know the new parent (an unknown tag, or a tag in a namespace it is not declared in) and
+  does not know the element either: no tag of that local name declared in that namespace.
 
 A tag the definition knows is refused under any parent its definition does not list, even where a wildcard (`##any`
 and anyType included) admits its namespace. The cap counts as [addChild](#addchild) counts: a declared child is capped,
@@ -249,7 +251,7 @@ type CloneMapping<Config> = {
 
 See [Query — any namespace](/api/query#untyped-namespace-query-any) for the complete read-side reference.
 
-An element the definition does not know is added only under a parent whose wildcard admits its namespace (see [addChild](#addchild)); `parentRef` below is such a parent.
+An element the definition does not know is added only under a parent whose wildcard admits its namespace, or under an element the definition does not know (see [addChild](#addchild)); `parentRef` below is such a parent.
 
 ```ts
 await doc.transaction(async (tx) => {

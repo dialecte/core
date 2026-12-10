@@ -55,7 +55,7 @@ const CONFIG = {
 
 | Field       | Type                              | Description                                                                                                                                                 |
 | ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tagName`   | an element name                   | The holder. It must be in a namespace the definition declares its tag in (a same-name element of another namespace holds nothing).                          |
+| `tagName`   | an element name                   | The holder. It must be in a namespace the definition declares its tag in (a same-name element of another namespace holds no known element).                 |
 | `namespace` | `Namespace`                       | The namespace whose known elements it holds, only where its own wildcard admits that namespace.                                                             |
 | `when`      | `{ attribute, value }` (optional) | Holds only while that attribute's stored value is `value`. The attribute is named as the definition keys it (`ext:cCC_2`); a schema default does not count. |
 

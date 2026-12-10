@@ -16,7 +16,8 @@ import type { Particle, Wildcard } from '@/types'
  * the parent's content model admits its namespace (`##other` admits no namespace of the parent's own; anyType and
  * `##any` admit all).
  *
- * @internal one admission rule for move, validate.value and the test schema assertions
+ * @internal the admission rule under a parent the definition knows: placement (`assertChildAdmitted`: add, ensure,
+ * move), validate.value and the test schema assertions
  */
 export function isChildAdmitted(params: {
 	dialecteConfig: AdmittingConfig

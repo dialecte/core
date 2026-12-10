@@ -53,10 +53,21 @@ const ref = {
 	vcc2: { tagName: 'CC_2', id: 'vcc2' },
 	vy: { tagName: 'Y', id: 'vy' },
 	eb: { tagName: 'B', id: 'eb' },
+	x: { tagName: 'X', id: 'n' },
+	z: { tagName: 'Z', id: 'z' },
 } as const satisfies Record<string, AnyRef>
 
 const NEW_BB_1: AnyAddChildParams = { id: 'n', tagName: 'BB_1', attributes: { aBB_1: 'n' } }
 const NEW_VENDOR_X: AnyAddChildParams = { id: 'n', tagName: 'X', namespace: VENDOR, attributes: [] }
+const NEW_VENDOR_Z: AnyAddChildParams = { id: 'z', tagName: 'Z', namespace: VENDOR, attributes: [] }
+const NEW_VENDOR_CCC_1: AnyAddChildParams = {
+	id: 'n',
+	tagName: 'CCC_1',
+	namespace: VENDOR,
+	attributes: [],
+}
+const NEW_EXT_B: AnyAddChildParams = { id: 'n', tagName: 'B', namespace: ext, attributes: [] }
+const NEW_CCC_1: AnyAddChildParams = { id: 'n', tagName: 'CCC_1', attributes: { aCCC_1: 'n' } }
 const NEW_BB_3: AnyAddChildParams = {
 	id: 'n',
 	tagName: 'BB_3',
@@ -82,7 +93,7 @@ function vendor(local: string): string {
 	return `*[local-name()="${local}" and namespace-uri()="${VENDOR.uri}"]`
 }
 
-describe('placement - a vendor homonym of a known parent holds nothing, as an unknown vendor element', () => {
+describe('placement - a vendor homonym of a known parent holds no known tag, as an unknown vendor element', () => {
 	const testCases: TestCases<PlacementCase> = {
 		'bb1 (BB_1) moved from B under vb, a vendor v:B → INVALID_PARENT_CHILD': {
 			sourceXml: source,
@@ -104,26 +115,90 @@ describe('placement - a vendor homonym of a known parent holds nothing, as an un
 				expectedRefusal: 'INVALID_PARENT_CHILD',
 				unexpectedQueries: ['//ext:B/*'],
 			},
-		'a vendor v:X added under vcc2, a vendor v:CC_2 (CC_2 opens with ##other) → INVALID_PARENT_CHILD':
-			{
-				sourceXml: source,
-				write: (tx) => tx.any.addChild(ref.vcc2, NEW_VENDOR_X),
-				expectedRefusal: 'INVALID_PARENT_CHILD',
-				unexpectedQueries: [`//${vendor('CC_2')}/*`],
-			},
-		'a vendor v:X added under vb, a vendor v:B → INVALID_PARENT_CHILD, as under an unknown v:Y': {
+		'a vendor v:X added under vcc2, a vendor v:CC_2 (CC_2 opens with ##other) → added': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.vcc2, NEW_VENDOR_X),
+			expectedQueries: [`//${vendor('CC_2')}/${vendor('X')}`],
+		},
+		'a vendor v:X added under vb, a vendor v:B → added, as under an unknown v:Y': {
 			sourceXml: source,
 			write: (tx) => tx.any.addChild(ref.vb, NEW_VENDOR_X),
-			expectedRefusal: 'INVALID_PARENT_CHILD',
-			unexpectedQueries: [`//${vendor('B')}/*`],
+			expectedQueries: [`//${vendor('B')}/${vendor('X')}`],
 		},
-		'a vendor v:X added under vy, a vendor v:Y the definition does not know → INVALID_PARENT_CHILD':
-			{
-				sourceXml: source,
-				write: (tx) => tx.any.addChild(ref.vy, NEW_VENDOR_X),
-				expectedRefusal: 'INVALID_PARENT_CHILD',
-				unexpectedQueries: [`//${vendor('Y')}/*`],
+		'a vendor v:X added under vy, a vendor v:Y the definition does not know → added': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.vy, NEW_VENDOR_X),
+			expectedQueries: [`//${vendor('Y')}/${vendor('X')}`],
+		},
+		'a vendor v:X added under eb, an ext:B (B is declared in the default namespace only) → added': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.eb, NEW_VENDOR_X),
+			expectedQueries: [`//ext:B/${vendor('X')}`],
+		},
+		'a vendor v:Z added under the v:X just added under vy → added, two deep': {
+			sourceXml: source,
+			write: async (tx) => {
+				await tx.any.addChild(ref.vy, NEW_VENDOR_X)
+				await tx.any.addChild(ref.x, NEW_VENDOR_Z)
 			},
+			expectedQueries: [`//${vendor('Y')}/${vendor('X')}/${vendor('Z')}`],
+		},
+		'a v:CCC_1, a vendor homonym of a known tag, added under vy → added': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.vy, NEW_VENDOR_CCC_1),
+			expectedQueries: [`//${vendor('Y')}/${vendor('CCC_1')}`],
+		},
+		'an ext:B (B is declared in the default namespace only) added under vy → added': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.vy, NEW_EXT_B),
+			expectedQueries: [`//${vendor('Y')}/ext:B`],
+		},
+		'CCC_1, a known tag in its namespace, added under vy → INVALID_PARENT_CHILD': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.vy, NEW_CCC_1),
+			expectedRefusal: 'INVALID_PARENT_CHILD',
+			unexpectedQueries: [`//${vendor('Y')}/*`],
+		},
+		'ext:BB_3, a known tag in its namespace, added under vy → INVALID_PARENT_CHILD': {
+			sourceXml: source,
+			write: (tx) => tx.any.addChild(ref.vy, NEW_BB_3),
+			expectedRefusal: 'INVALID_PARENT_CHILD',
+			unexpectedQueries: [`//${vendor('Y')}/*`],
+		},
+		'a vendor v:X ensured under vy, none there → created': {
+			sourceXml: source,
+			write: (tx) => tx.any.ensureChild(ref.vy, NEW_VENDOR_X),
+			expectedQueries: [`//${vendor('Y')}/${vendor('X')}`],
+		},
+		'CCC_1 ensured under vy, none there → INVALID_PARENT_CHILD': {
+			sourceXml: source,
+			write: (tx) => tx.any.ensureChild(ref.vy, NEW_CCC_1),
+			expectedRefusal: 'INVALID_PARENT_CHILD',
+			unexpectedQueries: [`//${vendor('Y')}/*`],
+		},
+		'vb, a vendor v:B, moved from FE_2 under vy → moved': {
+			sourceXml: source,
+			write: (tx) => tx.any.move(ref.vb, { parent: ref.vy }),
+			expectedQueries: [`//${vendor('Y')}/${vendor('B')}`],
+			unexpectedQueries: [`//default:FE_2/${vendor('B')}`],
+		},
+		'v:X then v:Z added under vy, v:Z moved before v:X → reordered': {
+			sourceXml: source,
+			write: async (tx) => {
+				await tx.any.addChild(ref.vy, NEW_VENDOR_X)
+				await tx.any.addChild(ref.vy, NEW_VENDOR_Z)
+				await tx.any.move(ref.z, { parent: ref.vy, before: ref.x })
+			},
+			expectedQueries: [`//${vendor('Y')}/${vendor('Z')}[following-sibling::${vendor('X')}]`],
+			unexpectedQueries: [`//${vendor('Y')}/${vendor('X')}[following-sibling::${vendor('Z')}]`],
+		},
+		'bb1 (BB_1) moved from B under vy → INVALID_PARENT_CHILD': {
+			sourceXml: source,
+			write: (tx) => tx.any.move(ref.bb1, { parent: ref.vy }),
+			expectedRefusal: 'INVALID_PARENT_CHILD',
+			expectedQueries: ['//default:B/default:BB_1[@aBB_1="bb1"]'],
+			unexpectedQueries: [`//${vendor('Y')}/*`],
+		},
 		'ext:BB_3 added under the real B → added': {
 			sourceXml: source,
 			write: (tx) => tx.any.addChild(ref.b, NEW_BB_3),

@@ -1,0 +1,3 @@
+### Fixed
+
+- Content the definition does not know - an unknown tag, or a homonym in a namespace its tag is not declared in - can be added (`tx.addChild`, `tx.any.addChild`, `tx.ensureChild` and `tx.any.ensureChild` when they create) and moved (`tx.move`, `tx.any.move`, a reorder included) under an element the definition does not know, at any depth. A tag the definition knows, in a namespace it declares it in, is still refused there (`INVALID_PARENT_CHILD`). Such content is never capped. The 0.21.0 migration line "To put vendor content under a vendor element whose local name matches a definition tag, build that subtree by import (a whole document) or clone it from one, not with `addChild`" no longer applies: add it with `addChild`.
