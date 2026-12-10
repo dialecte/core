@@ -165,6 +165,10 @@ export const BROWSER_ONLY_TEST_FILES: readonly TierOnlyTestFile[] = [
 /** The test files that read the package from disk, start node itself or assert what Node lacks: never in a browser. */
 export const NODE_ONLY_TEST_FILES: readonly TierOnlyTestFile[] = [
 	{
+		path: 'src/document/extend/extend.copies.test.ts',
+		why: 'evaluates the core sources a second time (resetModules and a dynamic import), which only node does',
+	},
+	{
 		path: 'src/test/fixtures/scripts/scenario-benchmarks.test.ts',
 		why: 'generates the stress fixture into a temporary folder and compares with the baseline file on disk',
 	},

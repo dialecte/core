@@ -152,3 +152,12 @@ export type MergedExtensions<Modules extends ExtensionModules> = {
 			: never
 	}
 }
+
+/**
+ * Two registries merged per module key: what `Document.extend` answers as the registry of the view it makes (the base's
+ * modules and the added ones).
+ */
+export type MergeRegistry<A extends ExtensionsRegistry, B extends ExtensionsRegistry> = {
+	query: NonNullable<A['query']> & NonNullable<B['query']>
+	transaction: NonNullable<A['transaction']> & NonNullable<B['transaction']>
+}
