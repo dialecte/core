@@ -1383,7 +1383,7 @@
 			"signature": "() => Promise<void>",
 			"summary": "Close the connection to the project's store, shared by every document of the project: after it, no document of this project can read or write. With a built-in store (local, in-memory), opening the project again gives a new store: documents opened before stay closed, open them again from the project. A custom store is reopened in place. To finish with the project, use `project.close`.",
 			"intents": ["close the project's database connection from a document"],
-			"declaredAt": "src/document/document.ts:517"
+			"declaredAt": "src/document/document.ts:520"
 		},
 		{
 			"path": "doc.destroy",
@@ -1395,19 +1395,19 @@
 				"delete the whole project database from a document",
 				"wipe every document of the project"
 			],
-			"declaredAt": "src/document/document.ts:529"
+			"declaredAt": "src/document/document.ts:532"
 		},
 		{
 			"path": "doc.extend",
 			"root": "doc",
 			"otherRoutes": [],
 			"signature": "<Added extends ExtensionModules>(modules: Added) => Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>>",
-			"summary": "A view of this document with `modules` added to its extensions: the same document, its registry merged with the modules, bound by this document's own core. The Document it is called on is not changed.",
+			"summary": "A view of this document with `modules` added to its extensions: the same document, its registry merged with the modules, bound by this document's own core. The Document it is called on is not changed. The view shares this Document's transaction guard: a second transaction started on either while one runs throws `CONCURRENT_TRANSACTION`.",
 			"intents": [
 				"add local extension modules to a document handed over",
 				"call a module verb that shares the call's read scope"
 			],
-			"declaredAt": "src/document/document.ts:162"
+			"declaredAt": "src/document/document.ts:163"
 		},
 		{
 			"path": "doc.prepare",
@@ -1421,7 +1421,7 @@
 				"dry-run a transaction",
 				"read what beforeCommit computed in a preview"
 			],
-			"declaredAt": "src/document/document.ts:358"
+			"declaredAt": "src/document/document.ts:361"
 		},
 		{
 			"path": "doc.query.findAncestors",
@@ -1793,13 +1793,13 @@
 			"root": "doc",
 			"otherRoutes": [],
 			"signature": "<T>(fn: (tx: Transaction<GenericConfig> & AllExtensions<GenericExtension>) => Promise<T>, options?: { label?: string; }) => Promise<T>",
-			"summary": "Run `fn` against a new transaction and commit everything it staged as one undoable step; on a throw nothing is written. A second transaction started on this Document while one runs throws `CONCURRENT_TRANSACTION`.",
+			"summary": "Run `fn` against a new transaction and commit everything it staged as one undoable step; on a throw nothing is written. A second transaction started on this Document, or on a view made by `extend`, while one runs throws `CONCURRENT_TRANSACTION`.",
 			"intents": [
 				"change a document",
 				"add or update or delete elements and commit them",
 				"group edits into one undo step"
 			],
-			"declaredAt": "src/document/document.ts:259",
+			"declaredAt": "src/document/document.ts:262",
 			"example": "await doc.transaction(async (tx) => {\n  await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a' } })\n}, { label: 'Add A' })"
 		},
 		{

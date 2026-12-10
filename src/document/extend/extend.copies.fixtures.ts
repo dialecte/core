@@ -38,11 +38,11 @@ export function countedGets(params: { store: Store }) {
 			}
 		},
 	})
-	return {
-		store,
-		count: () => count,
-		reset: () => {
-			count = 0
-		},
+	function currentCount(): number {
+		return count
 	}
+	function resetCount(): void {
+		count = 0
+	}
+	return { store, count: currentCount, reset: resetCount }
 }
