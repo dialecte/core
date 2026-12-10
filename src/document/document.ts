@@ -1,4 +1,5 @@
 import { bindExtensions } from './bind-extensions'
+import { mergeRegistry } from './extend/merge-registry'
 import { Query } from './query'
 import { attachReadScopeWiring } from './query/read-scope/run-in-read-scope'
 import { Transaction } from './transaction'
@@ -11,7 +12,14 @@ import { ignoreReadFailure, isConnectionLost, wasNotApplied } from '@/store/lost
 
 import type { ReadScopeWiring, VersionedStore } from './query/read-scope/read-scope.types'
 import type { PreparedTransaction, DocumentState } from './types'
-import type { AllExtensions, ExtensionsRegistry, QueryExtensions } from './types.extensions'
+import type {
+	AllExtensions,
+	ExtensionModules,
+	ExtensionsRegistry,
+	MergeRegistry,
+	MergedExtensions,
+	QueryExtensions,
+} from './types.extensions'
 import type { Perf } from '@/perf'
 import type { ProjectChannelMessage } from '@/project/types'
 import type { Store } from '@/store'
@@ -97,6 +105,9 @@ export class Document<
 	/** What each Query this Document builds carries to open read scopes. */
 	private readScopeWiring: ReadScopeWiring
 
+	/** What the owning Project handed this Document, kept so `extend` builds a view of the same document. */
+	private readonly projectWiring: ConstructorParameters<typeof Document>[5]
+
 	/** Track concurrent transactions to manage loading flag */
 	private activeTransactions = 0
 
@@ -119,6 +130,7 @@ export class Document<
 			voidReadScopes: () => void
 		},
 	) {
+		this.projectWiring = project
 		this.store = store
 		this.config = config
 		this.documentId = documentId
@@ -139,6 +151,26 @@ export class Document<
 			bindQueryExtensions: (target) =>
 				bindExtensions(this.extensionsRegistry?.query, target) as Record<string, unknown>,
 		}
+	}
+
+	/**
+	 * A view of this document with `modules` added to its extensions: the same document, its registry merged with the
+	 * modules, bound by this document's own core. The Document it is called on is not changed.
+	 *
+	 * @intent add local extension modules to a document handed over, call a module verb that shares the call's read scope
+	 */
+	extend<Added extends ExtensionModules>(
+		modules: Added,
+	): Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>> {
+		const extensions = mergeRegistry({ base: this.extensionsRegistry, modules })
+		return new Document(
+			this.store,
+			this.config,
+			this.documentId,
+			extensions,
+			this.hooks,
+			this.projectWiring,
+		)
 	}
 
 	//== Query access (read-only, no mutations exposed)
