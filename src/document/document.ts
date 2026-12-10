@@ -11,7 +11,7 @@ import { newCallId } from '@/store/json-values'
 import { ignoreReadFailure, isConnectionLost, wasNotApplied } from '@/store/lost-write'
 
 import type { ReadScopeWiring, VersionedStore } from './query/read-scope/read-scope.types'
-import type { PreparedTransaction, DocumentState } from './types'
+import type { PreparedTransaction, DocumentRuntime, DocumentState } from './types'
 import type {
 	AllExtensions,
 	ExtensionModules,
@@ -108,8 +108,8 @@ export class Document<
 	/** What the owning Project handed this Document, kept so `extend` builds a view of the same document. */
 	private readonly projectWiring: ConstructorParameters<typeof Document>[5]
 
-	/** Track concurrent transactions to manage loading flag */
-	private activeTransactions = 0
+	/** Track concurrent transactions to manage loading flag; shared with the views made by `extend`. */
+	private runtime: DocumentRuntime = { activeTransactions: 0 }
 
 	constructor(
 		store: Store,
@@ -155,7 +155,8 @@ export class Document<
 
 	/**
 	 * A view of this document with `modules` added to its extensions: the same document, its registry merged with the
-	 * modules, bound by this document's own core. The Document it is called on is not changed.
+	 * modules, bound by this document's own core. The Document it is called on is not changed. The view shares this
+	 * Document's transaction guard: a second transaction started on either while one runs throws `CONCURRENT_TRANSACTION`.
 	 *
 	 * @intent add local extension modules to a document handed over, call a module verb that shares the call's read scope
 	 */
@@ -163,7 +164,7 @@ export class Document<
 		modules: Added,
 	): Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>> {
 		const extensions = mergeRegistry({ base: this.extensionsRegistry, modules })
-		return new Document(
+		const view = new Document(
 			this.store,
 			this.config,
 			this.documentId,
@@ -171,6 +172,8 @@ export class Document<
 			this.hooks,
 			this.projectWiring,
 		)
+		view.runtime = this.runtime
+		return view
 	}
 
 	//== Query access (read-only, no mutations exposed)
@@ -244,8 +247,8 @@ export class Document<
 
 	/**
 	 * Run `fn` against a new transaction and commit everything it staged as one undoable step; on a
-	 * throw nothing is written. A second transaction started on this Document while one runs throws
-	 * `CONCURRENT_TRANSACTION`.
+	 * throw nothing is written. A second transaction started on this Document, or on a view made by `extend`, while one
+	 * runs throws `CONCURRENT_TRANSACTION`.
 	 *
 	 * @intent change a document, add or update or delete elements and commit them, group edits into one undo step
 	 *
@@ -268,7 +271,7 @@ export class Document<
 		const changeId = newCallId()
 
 		try {
-			this.activeTransactions++
+			this.runtime.activeTransactions++
 			this.state.loading = true
 			this.state.error = null
 			this.signalStateChange(false)
@@ -308,7 +311,7 @@ export class Document<
 			// the transaction's own state ended first: a subscriber that throws as it is told below never holds the
 			// Project's close nor leaves this Document holding a transaction
 			endWrite()
-			this.activeTransactions--
+			this.runtime.activeTransactions--
 			this.state.loading = false
 			tx?.progress.forceClear()
 			this.signalStateChange(true)
@@ -364,7 +367,7 @@ export class Document<
 		},
 	): Promise<PreparedTransaction<GenericConfig, GenericExtension>> {
 		this.assertNoActiveTransaction()
-		this.activeTransactions++
+		this.runtime.activeTransactions++
 		this.state.loading = true
 		this.state.error = null
 
@@ -375,7 +378,7 @@ export class Document<
 			await fn(this.withAllExtensions(tx))
 			reports = await tx.finishStaging({ reporting: options?.reports ?? false })
 		} catch (error) {
-			this.activeTransactions--
+			this.runtime.activeTransactions--
 			this.state.loading = false
 			const failure = this.reportFailure(error)
 			// a failed build leaves no plan behind, as a failed transaction does
@@ -384,7 +387,7 @@ export class Document<
 		}
 
 		// Stop loading — build phase done, waiting for user decision
-		this.activeTransactions--
+		this.runtime.activeTransactions--
 		this.state.loading = false
 
 		const operations = tx.getStagedOperations()
@@ -412,7 +415,7 @@ export class Document<
 				const endWrite = this.startWrite()
 				settled = true
 
-				this.activeTransactions++
+				this.runtime.activeTransactions++
 				this.state.loading = true
 
 				// this attempt's id: one refused not-applied and committed again is another write, under another id
@@ -445,7 +448,7 @@ export class Document<
 					await this.readAgainAfterLoss({ thrown: error, changeId })
 					throw this.reportFailure(error)
 				} finally {
-					this.activeTransactions--
+					this.runtime.activeTransactions--
 					this.state.loading = false
 					// the write ends first, so a subscriber that throws as it is told below never holds the Project's close
 					endWrite()
@@ -463,7 +466,7 @@ export class Document<
 				tx.clearRecordCache()
 				// discarded, the prepare ends: a plan its build left open goes, as after a commit - unless another
 				// transaction runs now, whose bar the document's progress shows
-				if (this.activeTransactions === 0) tx.progress.forceClear()
+				if (this.runtime.activeTransactions === 0) tx.progress.forceClear()
 			},
 		}
 	}
@@ -495,9 +498,9 @@ export class Document<
 	 * another is open would stage against records the other is about to overwrite.
 	 */
 	private assertNoActiveTransaction(): void {
-		if (this.activeTransactions > 0) {
+		if (this.runtime.activeTransactions > 0) {
 			throwDialecteError('CONCURRENT_TRANSACTION', {
-				detail: `${this.activeTransactions} transaction(s) already active. Concurrent transactions risk lost updates — serialize them or implement a transaction queue.`,
+				detail: `${this.runtime.activeTransactions} transaction(s) already active. Concurrent transactions risk lost updates — serialize them or implement a transaction queue.`,
 			})
 		}
 	}
