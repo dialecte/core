@@ -183,12 +183,12 @@ describe('canUndo/canRedo history status', () => {
 				project: Project<AnyDialecteConfig>
 				documentId: string
 			}) {},
-			act: commitChild,
+			act: commitRootChange,
 			expected: { canUndo: true, canRedo: false },
 		},
 		{
 			operation: 'undo',
-			prepare: commitChild,
+			prepare: commitRootChange,
 			act: async function undo(params: {
 				project: Project<AnyDialecteConfig>
 				documentId: string
@@ -203,7 +203,7 @@ describe('canUndo/canRedo history status', () => {
 				project: Project<AnyDialecteConfig>
 				documentId: string
 			}) {
-				await commitChild(params)
+				await commitRootChange(params)
 				await params.project.undo(params.documentId)
 			},
 			act: async function redo(params: {
