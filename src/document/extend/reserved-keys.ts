@@ -1,5 +1,6 @@
-import { Query } from '../query'
-import { Transaction } from '../transaction'
+// From the document index, not `../query` / `../transaction`: the index loads the classes in an order that
+// survives their import cycle when this file is the first one loaded.
+import { Query, Transaction } from '@/document'
 
 /**
  * The module keys a module may not take: every member of a built Query and of a built Transaction.
