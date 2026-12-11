@@ -107,14 +107,14 @@ describe('getChildren', () => {
 				await document.transaction(async (tx) => {
 					await tx.addChild(
 						{ tagName: 'A', id: 'a1' },
-						{ tagName: 'AA_1', id: '0-0-0-0-1', attributes: { aAA_1: 'x' } },
+						{ tagName: 'AA_2', id: '0-0-0-0-1', attributes: { aAA_2: '1' } },
 					)
 					await tx.addChild(
 						{ tagName: 'A', id: 'a1' },
-						{ tagName: 'AA_1', id: '0-0-0-0-2', attributes: { aAA_1: 'y' } },
+						{ tagName: 'AA_2', id: '0-0-0-0-2', attributes: { aAA_2: '2' } },
 					)
 
-					const children = await tx.getChildren({ tagName: 'A', id: 'a1' }, 'AA_1')
+					const children = await tx.getChildren({ tagName: 'A', id: 'a1' }, 'AA_2')
 
 					expect(children).toHaveLength(2)
 					expect(children.map((c) => c.id)).toContain('0-0-0-0-1')
@@ -129,8 +129,8 @@ describe('getChildren', () => {
 			const xmlString = /* xml */ `
 				<Root ${ns}>
 					<A ${customId}="a1" aA="v">
-						<AA_1 ${customId}="aa1" aAA_1="c" />
-						<AA_1 ${customId}="aa2" aAA_1="d" />
+						<AA_2 ${customId}="aa1" aAA_2="3" />
+						<AA_2 ${customId}="aa2" aAA_2="4" />
 					</A>
 				</Root>
 			`
@@ -139,9 +139,9 @@ describe('getChildren', () => {
 
 			try {
 				await document.transaction(async (tx) => {
-					await tx.delete({ tagName: 'AA_1', id: 'aa1' })
+					await tx.delete({ tagName: 'AA_2', id: 'aa1' })
 
-					const children = await tx.getChildren({ tagName: 'A', id: 'a1' }, 'AA_1')
+					const children = await tx.getChildren({ tagName: 'A', id: 'a1' }, 'AA_2')
 
 					expect(children).toHaveLength(1)
 					expect(children[0].id).toBe('aa2')

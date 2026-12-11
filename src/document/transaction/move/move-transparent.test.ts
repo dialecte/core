@@ -16,12 +16,19 @@ import type { ActParams, BaseXmlTestCase, TestCases, TestDialecteConfig } from '
 const id = CUSTOM_RECORD_ID_ATTRIBUTE
 const ns = `${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE}`
 
-/** The test dialecte with DDD_2 (anyType: any child) a transparent element. */
+/**
+ * The test dialecte with DDD_2 (anyType) a transparent element and a wildcard holder of the default namespace, so a
+ * DDD_2 holds a DDD_2.
+ */
 const TRANSPARENT_DIALECTE = defineDialecte({
 	id: 'core/test-transparent-move',
 	version: '0.0.0',
 	configs: {
-		[TEST_CONFIG_KEY]: { ...TEST_DIALECTE_CONFIG, transparentElements: ['DDD_2'] as const },
+		[TEST_CONFIG_KEY]: {
+			...TEST_DIALECTE_CONFIG,
+			transparentElements: ['DDD_2'] as const,
+			wildcardHolders: [{ tagName: 'DDD_2', namespace: TEST_DIALECTE_CONFIG.namespaces.default }],
+		},
 	},
 	defaultConfigKey: TEST_CONFIG_KEY,
 })

@@ -209,6 +209,32 @@ const value = written
 
 ---
 
+## Tag family
+
+### `readTagFamily` / `landingTag`
+
+Find, from a dialecte config alone, the tags that are the same element nested in itself (`FA_1` and `FA_2` of the test schema), and which tag a copied or moved tag lands as under a parent. No tag name is written: the rule reads `children`, `parents` and the `definition` (attribute names, wildcard children).
+
+An outer tag `O` and a nested tag `N` are **twins** when all of these hold:
+
+1. same children: the same declared set and the same wildcard flag (`definition[tag].children.any`);
+2. `N`'s parents include both `O` and `N`;
+3. `O`'s attribute names are a subset of `N`'s.
+
+```ts
+import { readTagFamily, landingTag } from '@dialecte/core/helpers'
+
+readTagFamily({ dialecteConfig }) // → { FA_1: ['FA_2'], … } outer tag → nested twins
+landingTag({ dialecteConfig, tagName: 'FA_1', parentTagName: 'FA_1' }) // → 'FA_2'
+landingTag({ dialecteConfig, tagName: 'FA_2', parentTagName: 'F' }) // → 'FA_1'
+```
+
+**Computed once per config.** The map and its reverse are built on the first call and kept for the config (keyed on its `definition` object), so a fresh object holding the same `children`, `parents` and `definition` hits the same entry; a config that reuses one `definition` with other `children` or `parents` would read a stale entry. Only tags that have a twin are keys; the nested tags follow the order of `children`.
+
+**Landing.** `landingTag` returns `tagName` when the parent admits it. Otherwise it returns the one twin of `tagName` the parent admits, nested or outer (a nested tag pasted under a parent that only admits its outer tag lands as that outer tag). With none, or with several, it returns `undefined`: an ambiguous parent never takes the first. "Admits" means a declared child of the parent; a tag admitted only through a wildcard gives `undefined`.
+
+---
+
 ## Hook reports
 
 ### `defineHookReport` / `readHookReport`

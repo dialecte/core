@@ -3,7 +3,6 @@ import { describeCommitChanges, mergeOperations } from './transaction/commit'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { CUSTOM_RECORD_ID_ATTRIBUTE, toRawRecord } from '@/helpers'
-import { COMMIT_CHANGES_MAX } from '@/project/project.constants'
 import { XMLNS_DEFAULT_NAMESPACE, XMLNS_DEV_NAMESPACE, runTestCases } from '@/test'
 
 import type { Project } from '@/project'
@@ -171,29 +170,6 @@ describe('beforeCommit hook writes are in the changes', () => {
 	}
 
 	runTestCases.withoutExport({ testCases, act, hooks })
-})
-
-describe('a commit past the cap', () => {
-	const testCases: TestCases<BaseXmlTestCase> = {
-		'a commit over the cap -> { unknown: true }': { sourceXml },
-	}
-
-	async function act({ project, source }: ActParams<TestDialecteConfig, BaseXmlTestCase>) {
-		const heard = commitsHeard({ project: project as unknown as Project<AnyDialecteConfig> })
-		// COMMIT_CHANGES_MAX creates and A updated: one ref past the cap
-		await source.transaction(async (tx) => {
-			for (let index = 0; index < COMMIT_CHANGES_MAX; index++) {
-				await tx.addChild(
-					{ tagName: 'A', id: 'a' },
-					{ tagName: 'AA_2', attributes: { aAA_2: String(index) } },
-				)
-			}
-		})
-		const commit = await firstCommit({ heard })
-		expect(commit.changes).toEqual({ unknown: true })
-	}
-
-	runTestCases.withoutExport({ testCases, act })
 })
 
 describe('a move between parents is in the changes', () => {

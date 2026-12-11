@@ -10,6 +10,7 @@ import {
 	parseCollect,
 	parseOmitEntries,
 } from './descendant-spec'
+import { isElementOfItsTag, openChildrenOf } from './open-content'
 
 import { toRef } from '@/helpers'
 import { compareById } from '@/store/compare-by-id'
@@ -218,10 +219,8 @@ async function walkTopDown<GenericConfig extends AnyDialecteConfig>(params: {
 	const targets = targetsByTag({ targets: collectSpec.targets, omitSpec })
 	// every collected tag unconditionally omitted: nothing to read
 	if (targets.size === 0) return
-	const follows = createFollowCheck({
-		dialecteConfig: context.dialecteConfig,
-		collected: new Set(targets.keys()),
-	})
+	const { dialecteConfig } = context
+	const follows = createFollowCheck({ dialecteConfig, collected: new Set(targets.keys()) })
 	const nodes = new Map<string, WalkNode<GenericConfig>>()
 	/** Every record this walk holds, kept or omitted: never read twice. */
 	const known: KnownRecords<GenericConfig> = new Map()
@@ -244,9 +243,11 @@ async function walkTopDown<GenericConfig extends AnyDialecteConfig>(params: {
 		const links: RecordLink[] = []
 		const parentOf = new Map<string, string>()
 		for (const node of frontier) {
+			const opensTo = openChildrenOf({ dialecteConfig, parent: node.record })
 			for (const child of node.record.children ?? []) {
 				if (omitSpec.unconditional.has(child.tagName)) continue
-				if (!targets.has(child.tagName) && !follows(child.tagName)) continue
+				if (!targets.has(child.tagName) && !follows(child.tagName) && !opensTo(child.tagName))
+					continue
 				const scope = nodes.get(child.id)
 				// a scope another scope's walk reaches: linked, already walked
 				if (scope) {
@@ -270,7 +271,8 @@ async function walkTopDown<GenericConfig extends AnyDialecteConfig>(params: {
 				parentId: parentOf.get(record.id),
 			}
 			nodes.set(record.id, node)
-			if (follows(record.tagName)) next.push(node)
+			// a record that is not its tag's element holds open content: its children are read
+			if (follows(record.tagName) || !isElementOfItsTag({ dialecteConfig, record })) next.push(node)
 		}
 		frontier = next
 	}
@@ -294,6 +296,12 @@ function fillAnswers<GenericConfig extends AnyDialecteConfig>(params: {
 	for (const record of sorted) {
 		const filters = targets.get(record.tagName)
 		if (!filters || isOmitted({ record, omitSpec })) continue
+		// a homonym of a collected tag the definition knows is another element kind; an unlisted tag matches by name
+		if (
+			Object.hasOwn(context.dialecteConfig.definition, record.tagName) &&
+			!isElementOfItsTag({ dialecteConfig: context.dialecteConfig, record })
+		)
+			continue
 		const matches = filters.some((where) =>
 			matchesFlatTarget({ dialecteConfig: context.dialecteConfig, record, where }),
 		)

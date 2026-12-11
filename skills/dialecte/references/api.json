@@ -302,7 +302,7 @@
 				"implement exportFile of a custom store",
 				"export a document from a store in batches"
 			],
-			"declaredAt": "src/project/io/run-export.ts:29"
+			"declaredAt": "src/project/io/run-export.ts:30"
 		},
 		{
 			"path": "@dialecte/core.runImport",
@@ -422,7 +422,7 @@
 				"check that a string is an attribute of an element",
 				"narrow an attribute name before a typed read"
 			],
-			"declaredAt": "src/helpers/guard.ts:201",
+			"declaredAt": "src/helpers/guard.ts:191",
 			"example": "if (isAttributeOf(record, entry.uuidAttr)) {\n  const value = await query.getAttribute(record, entry.uuidAttr) // fully typed\n}"
 		},
 		{
@@ -431,9 +431,9 @@
 			"entry": "@dialecte/core/helpers",
 			"otherRoutes": [],
 			"signature": "<T extends string>(child: AnyRelationship, tagName: T) => child is AnyRelationship & { tagName: T; }",
-			"summary": "Type predicate narrowing a relationship to a specific tag name.",
+			"summary": "Type predicate narrowing a relationship to a specific tag name. Narrows by tag only: a homonym in another namespace narrows too; compare kinds with `sameElementKind` on records.",
 			"intents": ["filter child refs by tag name", "narrow a child relationship to one tag"],
-			"declaredAt": "src/helpers/guard.ts:152"
+			"declaredAt": "src/helpers/guard.ts:141"
 		},
 		{
 			"path": "@dialecte/core/helpers.isElementOf",
@@ -446,7 +446,7 @@
 				"check that a string is a tag name of the dialecte",
 				"narrow an unknown tag name before a typed query"
 			],
-			"declaredAt": "src/helpers/guard.ts:184"
+			"declaredAt": "src/helpers/guard.ts:174"
 		},
 		{
 			"path": "@dialecte/core/helpers.isFullAttributeArray",
@@ -459,7 +459,7 @@
 				"tell an attribute array from an attribute value object",
 				"narrow attribute input"
 			],
-			"declaredAt": "src/helpers/guard.ts:53"
+			"declaredAt": "src/helpers/guard.ts:40"
 		},
 		{
 			"path": "@dialecte/core/helpers.isParentOf",
@@ -467,9 +467,9 @@
 			"entry": "@dialecte/core/helpers",
 			"otherRoutes": [],
 			"signature": "<T extends string>(parent: AnyRelationship, tagName: T) => parent is AnyRelationship & { tagName: T; }",
-			"summary": "Type predicate narrowing a parent relationship to a specific tag name.",
+			"summary": "Type predicate narrowing a parent relationship to a specific tag name. Narrows by tag only: a homonym in another namespace narrows too; compare kinds with `sameElementKind` on records.",
 			"intents": ["check the tag of a record's parent", "narrow a parent relationship to one tag"],
-			"declaredAt": "src/helpers/guard.ts:167",
+			"declaredAt": "src/helpers/guard.ts:157",
 			"example": "if (record.parent && isParentOf(record.parent, 'Root')) { ... }"
 		},
 		{
@@ -483,7 +483,7 @@
 				"tell a stored record from a tracked or tree record",
 				"narrow a record to its raw shape"
 			],
-			"declaredAt": "src/helpers/guard.ts:69"
+			"declaredAt": "src/helpers/guard.ts:56"
 		},
 		{
 			"path": "@dialecte/core/helpers.isRecordOf",
@@ -491,9 +491,9 @@
 			"entry": "@dialecte/core/helpers",
 			"otherRoutes": [],
 			"signature": "<GenericConfig extends AnyDialecteConfig, GenericTagName extends ElementsOf<GenericConfig>>(record: TreeRecord<GenericConfig, ElementsOf<GenericConfig>>, tagName: GenericTagName) => record is TreeRecord<GenericConfig, GenericTagName>\n<GenericConfig extends AnyDialecteConfig, GenericTagName extends ElementsOf<GenericConfig>>(record: TrackedRecord<GenericConfig, ElementsOf<GenericConfig>>, tagName: GenericTagName) => record is TrackedRecord<GenericConfig, GenericTagName>\n<GenericConfig extends AnyDialecteConfig, GenericTagName extends ElementsOf<GenericConfig>>(record: RawRecord<GenericConfig, ElementsOf<GenericConfig>>, tagName: GenericTagName) => record is RawRecord<GenericConfig, GenericTagName>",
-			"summary": "Whether a record is of the tag name given, narrowing its type to that element (raw, tracked or tree record alike).",
+			"summary": "Whether a record is of the tag name given, narrowing its type to that element (raw, tracked or tree record alike). Narrows by tag only: a homonym in another namespace narrows too; compare kinds with `sameElementKind` on records.",
 			"intents": ["narrow a record to one tag name", "check an element's tag with types"],
-			"declaredAt": "src/helpers/guard.ts:115"
+			"declaredAt": "src/helpers/guard.ts:103"
 		},
 		{
 			"path": "@dialecte/core/helpers.isTrackedRecord",
@@ -506,7 +506,7 @@
 				"tell a tracked record from a raw or tree record",
 				"narrow a record to its tracked shape"
 			],
-			"declaredAt": "src/helpers/guard.ts:81"
+			"declaredAt": "src/helpers/guard.ts:68"
 		},
 		{
 			"path": "@dialecte/core/helpers.isTreeRecord",
@@ -519,7 +519,19 @@
 				"tell a tree record from a raw or tracked record",
 				"narrow a record to a tree node"
 			],
-			"declaredAt": "src/helpers/guard.ts:98"
+			"declaredAt": "src/helpers/guard.ts:85"
+		},
+		{
+			"path": "@dialecte/core/helpers.landingTag",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "(params: LandingTagParams) => string | undefined",
+			"summary": "The tag a copied or moved tag lands as under a parent: `tagName` when the parent admits it; otherwise the one twin of `tagName` (nested or outer) the parent admits; `undefined` when there is none or several (ambiguous, never the first). \"Admits\" means a declared child of the parent: a tag admitted only through a wildcard gives `undefined`.",
+			"intents": [
+				"find the tag a pasted element lands as; an element nested in its own kind lands as its nested twin"
+			],
+			"declaredAt": "src/helpers/tag-family.ts:41"
 		},
 		{
 			"path": "@dialecte/core/helpers.mergeExtensions",
@@ -573,6 +585,33 @@
 				"read the report of beforeCommit in a preview"
 			],
 			"declaredAt": "src/helpers/hook-reports.ts:22"
+		},
+		{
+			"path": "@dialecte/core/helpers.readTagFamily",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "(params: ReadTagFamilyParams) => TagFamily",
+			"summary": "The nested twins of a dialecte: an outer tag O and a nested tag N are twins when they have the same children (the same declared set and the same wildcard flag), N's parents include O and N, and O's attribute names are a subset of N's. Read from the definition alone; computed once per config.",
+			"intents": [
+				"find which tags are the same element nested in itself",
+				"find the twin of a tag from the definition"
+			],
+			"declaredAt": "src/helpers/tag-family.ts:24",
+			"example": "readTagFamily({ dialecteConfig }) // → { FA_1: ['FA_2'], … }"
+		},
+		{
+			"path": "@dialecte/core/helpers.sameElementKind",
+			"root": "export",
+			"entry": "@dialecte/core/helpers",
+			"otherRoutes": [],
+			"signature": "(params: { left: Pick<AnyRawRecord, 'tagName' | 'namespace'>; right: Pick<AnyRawRecord, 'tagName' | 'namespace'>; }) => boolean",
+			"summary": "Whether two records are the same element kind: the same tag in the same namespace URI. A ref (`{ id, tagName }`) is no element kind; read the records to compare kinds.",
+			"intents": [
+				"tell a vendor homonym from the dialecte element of the same tag",
+				"compare the kinds of two records"
+			],
+			"declaredAt": "src/helpers/same-element-kind.ts:9"
 		},
 		{
 			"path": "@dialecte/core/helpers.stripAttributes",
@@ -792,7 +831,7 @@
 				"set up a dialecte package's tests",
 				"check fixtures against the schema"
 			],
-			"declaredAt": "src/test/create-test-helpers.ts:41"
+			"declaredAt": "src/test/create-test-helpers.ts:42"
 		},
 		{
 			"path": "@dialecte/core/test.createTestProject",
@@ -868,7 +907,7 @@
 				"check exported XML against the XSD structure (namespaces, allowed children, known and required attributes)",
 				"assert in a test that a document is structurally valid for its schema"
 			],
-			"declaredAt": "src/test/assert-valid-xml/assert-valid-xml.ts:46"
+			"declaredAt": "src/test/assert-valid-xml/assert-valid-xml.ts:48"
 		},
 		{
 			"path": "@dialecte/core/test.expectExposed",
@@ -992,13 +1031,13 @@
 			"root": "export",
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
-			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; }) => readonly string[]",
+			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; parentRecord?: ResolvableRecord; }) => readonly string[]",
 			"summary": "The types the record may name with xsi:type (Clark names): its declared type when named and not abstract, and its variants; where its parent leaves the declaration open, those any declaration of the tag admits. The record's own xsi:type is not read.",
 			"intents": [
 				"list the xsi:type values an element may take",
 				"offer type choices for an element"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:85"
+			"declaredAt": "src/utils/resolve-definition.ts:116"
 		},
 		{
 			"path": "@dialecte/core/utils.canonicalXsiType",
@@ -1047,12 +1086,12 @@
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
 			"signature": "(params: { dialecteConfig: Pick<DefinitionConfig, 'definition'>; tagName: string; }) => readonly Namespace[]",
-			"summary": "The namespaces a tag is declared in: its tag level's and each of its declarations', each once (by URI); none for a tag the definition does not know. An element of the tag in any other namespace is not the dialecte's element.",
+			"summary": "The namespaces a tag is declared in: its tag level's and each of its declarations', each once (by URI); none for a tag the definition does not know. An element of the tag in any other namespace is not the dialecte's element: it resolves to no definition (`resolveDefinition`). `isDeclaredIn` is its non-allocating twin for one namespace.",
 			"intents": [
 				"list the namespaces an element is declared in",
 				"tell a dialecte element from a same-name foreign one"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:63"
+			"declaredAt": "src/utils/resolve-definition.ts:77"
 		},
 		{
 			"path": "@dialecte/core/utils.enumeratedValues",
@@ -1079,7 +1118,7 @@
 				"strip the prefix from an attribute name",
 				"get the local name of a qualified name"
 			],
-			"declaredAt": "src/utils/attribute-rules.ts:94"
+			"declaredAt": "src/utils/attribute-rules.ts:95"
 		},
 		{
 			"path": "@dialecte/core/utils.formatEmbeddedXml",
@@ -1114,7 +1153,7 @@
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
 			"signature": "(params: { dialecteConfig: AnyDialecteConfig; record: ResolvableRecord; attributeName: string; }) => AttributeRules",
-			"summary": "The schema rules of one attribute of an element where it sits: whether the element and the attribute are declared, whether the attribute is required or an identity field, its `fixed` and `default` values and its namespace.",
+			"summary": "The schema rules of one attribute of an element where it sits: whether the element is the dialecte's (its tag known, and in a namespace that tag is declared in when its namespace is given) and the attribute declared, whether the attribute is required or an identity field, its `fixed` and `default` values and its namespace.",
 			"intents": [
 				"know whether an attribute is required",
 				"read an attribute's default or fixed value",
@@ -1161,20 +1200,20 @@
 				"compare attributes ignoring schema defaults",
 				"tell whether a value equals an attribute's default"
 			],
-			"declaredAt": "src/utils/attribute-rules.ts:77"
+			"declaredAt": "src/utils/attribute-rules.ts:78"
 		},
 		{
 			"path": "@dialecte/core/utils.isXsiTypeAdmitted",
 			"root": "export",
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
-			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; typeName: string; }) => boolean",
+			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; parentRecord?: ResolvableRecord; typeName: string; }) => boolean",
 			"summary": "Whether the record may name a type (Clark name) with xsi:type: one `admittedXsiTypes` lists, or an XSD built-in derived from the declared type when that is a built-in itself (`anyType` takes every built-in). A built-in on a declaration of a complex type is not admitted. The one rule the write path and the value guard judge xsi:type by.",
 			"intents": [
 				"check an xsi:type value before writing it",
 				"judge a type choice the way a write does"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:104"
+			"declaredAt": "src/utils/resolve-definition.ts:137"
 		},
 		{
 			"path": "@dialecte/core/utils.openSaveTarget",
@@ -1205,10 +1244,10 @@
 			"root": "export",
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
-			"signature": "<GenericNode extends { tagName: string; }>(params: { parentTagName: string; children: GenericNode[]; childrenConfig: Record<string, readonly string[]>; definition?: AnyDefinition; }) => GenericNode[]",
+			"signature": "<GenericNode extends { tagName: string; namespace?: { uri: string; }; }>(params: { parentTagName: string; parentNamespaceUri?: string; children: GenericNode[]; childrenConfig: Record<string, readonly string[]>; definition?: AnyDefinition; }) => GenericNode[]",
 			"summary": "Order a parent's child nodes by the config-declared child sequence.",
 			"intents": ["sort children in schema order", "order nodes the way the export writes them"],
-			"declaredAt": "src/utils/order-children.ts:26"
+			"declaredAt": "src/utils/order-children.ts:32"
 		},
 		{
 			"path": "@dialecte/core/utils.requiredChoices",
@@ -1229,14 +1268,14 @@
 			"root": "export",
 			"entry": "@dialecte/core/utils",
 			"otherRoutes": [],
-			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; }) => ResolvedDefinition | undefined",
-			"summary": "The definition that applies to a record - the one rule every reader of the definition follows. A tag declared one way is its tag level. A tag declared several ways takes the declaration its parent holds in the record's namespace (the only namespace held there, for a record that has none yet); a parent whose wildcard admits it, or no parent, gives the global declaration of that namespace; a parent leaving it to the particle the record matches gives the tag level, the union, lenient where the declarations differ. The parent is read at its tag level unless the caller gives its resolved definition (`parentDefinition`, a top-down walk does). Then the record's `xsi:type`, when its declaration admits the type, gives what the type lets it hold. It takes a record, whose `parent` is always known (`null` for the root); a ref carries no parent, so a caller holding one uses `query.getDefinition(ref)`, which fetches the record first.",
+			"signature": "(params: { dialecteConfig: DefinitionConfig; record: ResolvableRecord; parentDefinition?: DeclarationDefinition; parentRecord?: ResolvableRecord; }) => ResolvedDefinition | undefined",
+			"summary": "The definition that applies to a record - the one rule every reader of the definition follows. A record is its tag's element only in a namespace the definition declares that tag in (`isDeclaredIn`): a record whose namespace is given and is none of them - a vendor or dialecte-namespace homonym, an `xmlns=\"\"` element - has no definition, as a tag the definition does not know; a record with no namespace yet (a child being created) resolves by its tag. A tag declared one way is its tag level. A tag declared several ways takes the declaration its parent holds in the record's namespace (the only namespace held there, for a record that has none yet); a parent whose wildcard admits it, or no parent, gives the global declaration of that namespace; a parent leaving it to the particle the record matches gives the tag level, the union, lenient where the declarations differ. The parent is read at its tag level unless the caller gives its resolved definition (`parentDefinition`, a top-down walk does, and it wins), or its record (`parentRecord`): a parent record that is not its tag's element holds wildcard content, so the record takes the global declaration of its namespace. Then the record's `xsi:type`, when its declaration admits the type, gives what the type lets it hold. It takes a record, whose `parent` is always known (`null` for the root); a ref carries no parent, so a caller holding one uses `query.getDefinition(ref)`, which fetches the record first.",
 			"intents": [
 				"read the definition of a record you hold without a query",
 				"know what an element may hold under its parent",
 				"walk definitions top-down"
 			],
-			"declaredAt": "src/utils/resolve-definition.ts:31"
+			"declaredAt": "src/utils/resolve-definition.ts:36"
 		},
 		{
 			"path": "@dialecte/core/utils.resolveNamespaceByPrefix",
@@ -1285,7 +1324,7 @@
 				"know which schema value an absent attribute takes",
 				"fill an absent attribute with its schema default or fixed value"
 			],
-			"declaredAt": "src/utils/attribute-rules.ts:47"
+			"declaredAt": "src/utils/attribute-rules.ts:48"
 		},
 		{
 			"path": "@dialecte/core/utils.resolveXsiType",
@@ -1344,7 +1383,7 @@
 			"signature": "() => Promise<void>",
 			"summary": "Close the connection to the project's store, shared by every document of the project: after it, no document of this project can read or write. With a built-in store (local, in-memory), opening the project again gives a new store: documents opened before stay closed, open them again from the project. A custom store is reopened in place. To finish with the project, use `project.close`.",
 			"intents": ["close the project's database connection from a document"],
-			"declaredAt": "src/document/document.ts:485"
+			"declaredAt": "src/document/document.ts:520"
 		},
 		{
 			"path": "doc.destroy",
@@ -1356,7 +1395,19 @@
 				"delete the whole project database from a document",
 				"wipe every document of the project"
 			],
-			"declaredAt": "src/document/document.ts:497"
+			"declaredAt": "src/document/document.ts:532"
+		},
+		{
+			"path": "doc.extend",
+			"root": "doc",
+			"otherRoutes": [],
+			"signature": "<Added extends ExtensionModules>(modules: Added) => Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>>",
+			"summary": "A view of this document with `modules` added to its extensions: the same document, its registry merged with the modules, bound by this document's own core. The Document it is called on is not changed. The view shares this Document's transaction guard: a second transaction started on either while one runs throws `CONCURRENT_TRANSACTION`.",
+			"intents": [
+				"add local extension modules to a document handed over",
+				"call a module verb that shares the call's read scope"
+			],
+			"declaredAt": "src/document/document.ts:163"
 		},
 		{
 			"path": "doc.prepare",
@@ -1370,7 +1421,7 @@
 				"dry-run a transaction",
 				"read what beforeCommit computed in a preview"
 			],
-			"declaredAt": "src/document/document.ts:326"
+			"declaredAt": "src/document/document.ts:361"
 		},
 		{
 			"path": "doc.query.findAncestors",
@@ -1735,20 +1786,20 @@
 				"refresh a view after a commit or an undo",
 				"follow transaction progress"
 			],
-			"declaredAt": "src/document/document.ts:72"
+			"declaredAt": "src/document/document.ts:80"
 		},
 		{
 			"path": "doc.transaction",
 			"root": "doc",
 			"otherRoutes": [],
 			"signature": "<T>(fn: (tx: Transaction<GenericConfig> & AllExtensions<GenericExtension>) => Promise<T>, options?: { label?: string; }) => Promise<T>",
-			"summary": "Run `fn` against a new transaction and commit everything it staged as one undoable step; on a throw nothing is written. A second transaction started on this Document while one runs throws `CONCURRENT_TRANSACTION`.",
+			"summary": "Run `fn` against a new transaction and commit everything it staged as one undoable step; on a throw nothing is written. A second transaction started on this Document, or on a view made by `extend`, while one runs throws `CONCURRENT_TRANSACTION`.",
 			"intents": [
 				"change a document",
 				"add or update or delete elements and commit them",
 				"group edits into one undo step"
 			],
-			"declaredAt": "src/document/document.ts:227",
+			"declaredAt": "src/document/document.ts:262",
 			"example": "await doc.transaction(async (tx) => {\n  await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a' } })\n}, { label: 'Add A' })"
 		},
 		{

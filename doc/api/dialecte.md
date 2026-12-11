@@ -40,6 +40,27 @@ export const SCL_DIALECTE = defineDialecte({
 Hooks keep state (an import session's bookkeeping, a counter). A factory gives every Project and every engine its own instance: nothing is shared across realms, nothing needs a reset between projects.
 :::
 
+### Wildcard holders
+
+A wildcard admits only content the definition does not know: a tag the definition declares in a namespace sits only under the parents its definition lists, even where a wildcard (`##other`, a namespace list, `##any`, anyType) admits that namespace. A dialecte whose documents keep known elements of one namespace under another element's wildcard declares that element a holder in its config, `wildcardHolders` (none by default):
+
+```ts
+const CONFIG = {
+	// ...
+	wildcardHolders: [
+		{ tagName: 'CC_2', namespace: NAMESPACES.ext, when: { attribute: 'bCC_2', value: 'h' } },
+	],
+} as const
+```
+
+| Field       | Type                              | Description                                                                                                                                                 |
+| ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tagName`   | an element name                   | The holder. It must be in a namespace the definition declares its tag in (a same-name element of another namespace holds no known element).                 |
+| `namespace` | `Namespace`                       | The namespace whose known elements it holds, only where its own wildcard admits that namespace.                                                             |
+| `when`      | `{ attribute, value }` (optional) | Holds only while that attribute's stored value is `value`. The attribute is named as the definition keys it (`ext:cCC_2`); a schema default does not count. |
+
+`tx.move`, `validate.value` and the schema assertions of `createTestHelpers` follow the holders. The schema assertions do not look inside an element of a namespace the dialecte does not declare, so known content under a same-name element of another namespace is not reported there, while `tx.move` refuses it. Import does not check placement.
+
 ## What core derives
 
 ### createProjectFactory
@@ -79,7 +100,7 @@ A project on `sqlite` storage reaches the engine the app registered: see [The en
 
 ### createTestHelpers
 
-`createTestHelpers({ dialecte, storage?, schemaName?, extraChecks? })` in `@dialecte/core/test` returns every test helper of the dialecte: the runner, the test project, the record factory, the XPath assertions and the schema assertions (the last three bound to the default config). Each test project is built the way the factory builds a project: every config, the default key, the dialecte's extensions and its own hooks instance. A runner call and a test project take a `configKey`: the fixtures are imported under that config and checked against its schema (the default config when no key is given; an unknown key is refused with `UNKNOWN_CONFIG_KEY`; a runner call's own `dialecteConfig` replaces the config under that key). `storage` names the store the test projects run on (the local store by default, `{ type: 'inMemory' }` on request; a test project's own `storage` wins). `schemaName` names the schema in fixture violation messages (the dialecte's `id` by default).
+`createTestHelpers({ dialecte, storage?, schemaName?, extraChecks? })` in `@dialecte/core/test` returns every test helper of the dialecte: the runner, the test project, the record factory, the XPath assertions and the schema assertions (the last three bound to the default config). Each test project is built the way the factory builds a project: every config, the default key, the dialecte's extensions and its own hooks instance. A runner call and a test project take a `configKey`: the fixtures are imported under that config and checked against its schema (the default config when no key is given; an unknown key is refused with `UNKNOWN_CONFIG_KEY`; a runner call's own `dialecteConfig` replaces the config under that key). `storage` names the store the test projects run on (the local store by default, `{ type: 'inMemory' }` on request; a test project's own `storage` wins). `schemaName` names the schema in fixture violation messages (the dialecte's `id` by default). The schema assertions follow the default config's `wildcardHolders`; `createXmlSchemaAssertions` takes them as its own optional `wildcardHolders`.
 
 ```ts
 import { createTestHelpers } from '@dialecte/core/test'

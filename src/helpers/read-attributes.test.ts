@@ -19,12 +19,16 @@ const parsedDeclaration = {
 }
 
 /** A record as an import pass holds it: untyped, attributes as stored. */
-function heldRecord(params: { tagName: string; attributes?: AnyAttribute[] }): AnyRawRecord {
-	const { tagName, attributes = [] } = params
+function heldRecord(params: {
+	tagName: string
+	attributes?: AnyAttribute[]
+	namespace?: AnyRawRecord['namespace']
+}): AnyRawRecord {
+	const { tagName, attributes = [], namespace = defaultNamespace } = params
 	return {
 		id: `${tagName}-1`,
 		tagName,
-		namespace: defaultNamespace,
+		namespace,
 		attributes,
 		value: '',
 		parent: null,
@@ -61,6 +65,11 @@ describe('readAttribute', () => {
 			record: heldRecord({ tagName: 'BBB_1' }),
 			name: 'bBBB_1',
 			expected: 'false',
+		},
+		'absent fixed attribute of a vendor homonym (v:CC_1) -> empty string, nothing injected': {
+			record: heldRecord({ tagName: 'CC_1', namespace: { prefix: 'v', uri: 'urn:vendor' } }),
+			name: 'aCC_1',
+			expected: '',
 		},
 		"absent fixed attribute, defaults 'none' -> empty string": {
 			record: heldRecord({ tagName: 'CC_1' }),

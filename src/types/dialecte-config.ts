@@ -17,6 +17,20 @@ export type AttributeTables = {
 	byParent: Record<string, Record<string, any>>
 }
 
+/** A parent that holds, through its wildcard, the known elements of one namespace outside their listed parents. */
+export type WildcardHolder<GenericElement extends string = string> = {
+	/** The holding parent's tag, in a namespace the definition declares it in. */
+	readonly tagName: GenericElement
+	/** The namespace whose known elements it holds, as the config's `namespaces` give it (matched by URI). */
+	readonly namespace: Namespace
+	/**
+	 * Only while the holder carries this attribute with this value. The attribute is named as the definition keys it
+	 * (bare, or `prefix:local` under the config's prefix for a qualified one); its value is read as stored: a schema
+	 * default does not count.
+	 */
+	readonly when?: { readonly attribute: string; readonly value: string }
+}
+
 export type RawDialecteConfig<
 	GenericElementNames extends readonly string[],
 	GenericRootElement extends GenericElementNames[number],
@@ -29,6 +43,12 @@ export type RawDialecteConfig<
 	rootElementName: GenericRootElement
 	singletonElements?: readonly GenericElementNames[number][]
 	transparentElements?: readonly GenericElementNames[number][]
+	/**
+	 * Parents that hold, through their wildcard, elements of a namespace the definition declares under other parents:
+	 * there such an element is admitted although the definition does not list the holder among its parents. None by
+	 * default: a known element sits only under the parents its definition lists.
+	 */
+	wildcardHolders?: readonly WildcardHolder<GenericElementNames[number]>[]
 	namespaces: Record<'default', Namespace> & Record<string, Namespace>
 	elements: GenericElementNames
 	attributes: GenericAttributes

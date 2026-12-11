@@ -7,8 +7,8 @@ import type { AnyDialecteConfig } from '@/types'
 export type { AttributeDefaults, AttributeRules } from './attribute-rules.types'
 
 /**
- * The schema rules of one attribute of an element where it sits: whether the element and the attribute are
- * declared, whether the attribute is required or an identity field, its `fixed` and `default` values and its
+ * The schema rules of one attribute of an element where it sits: whether the element is the dialecte's (its tag
+ * known, and in a namespace that tag is declared in when its namespace is given) and the attribute declared, whether the attribute is required or an identity field, its `fixed` and `default` values and its
  * namespace.
  *
  * @intent know whether an attribute is required, read an attribute's default or fixed value, check whether an attribute is declared for an element
@@ -21,8 +21,9 @@ export function getAttributeRules(params: {
 }): AttributeRules {
 	const { dialecteConfig, record, attributeName } = params
 
-	const isKnownElement = dialecteConfig.elements.includes(record.tagName)
-	const definition = isKnownElement ? resolveDefinition({ dialecteConfig, record }) : undefined
+	// the dialecte's element: a known tag, in a namespace it is declared in when one is given (`resolveDefinition`)
+	const definition = resolveDefinition({ dialecteConfig, record })
+	const isKnownElement = definition !== undefined
 	const details = definition?.attributes.details[attributeName]
 
 	return {

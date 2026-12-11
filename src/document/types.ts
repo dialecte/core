@@ -26,6 +26,9 @@ export type ExtendedDocument<
 	GenericModules extends ExtensionModules,
 > = Document<GenericConfig, MergedExtensions<GenericModules>>
 
+/** The holder of the transaction counter a Document shares with its views. */
+export type DocumentRuntime = { activeTransactions: number }
+
 /**
  * Staged writes of a transaction.
  *

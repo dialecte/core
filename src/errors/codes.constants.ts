@@ -210,7 +210,7 @@ export const ERROR_CATALOG = {
 		code: 'D3001',
 		message: 'Invalid parent-child relationship',
 		explanation: {
-			when: "`tx.move` was given a new parent whose definition does not hold the moved element's tag; a dialecte or app code raises it too when an element is placed under a parent the schema does not admit.",
+			when: '`tx.move` was given a new parent, or `tx.addChild` / `tx.ensureChild` a parent, whose definition does not admit the element; a dialecte or app code raises it too when an element is placed under a parent the schema does not admit.',
 			fix: "Read the parent's children in the definition (`query.getDefinition`) and place the element under an admitted parent.",
 			docs: `${CORE_DOCS_URL}/api/transaction#move`,
 		},
@@ -237,9 +237,9 @@ export const ERROR_CATALOG = {
 		code: 'D3014',
 		message: 'The parent already holds as many children of that tag as it may',
 		explanation: {
-			when: "`tx.move` was given a new parent that already holds the most children of the moved element's tag its definition allows (`maxOccurs`).",
+			when: '`tx.addChild`, `tx.ensureChild` (when it creates) or `tx.move` would put a declared child under a parent that already holds the most children of that tag its definition allows (`maxOccurs`).',
 			fix: 'Move or delete one of those children first, or choose another parent.',
-			docs: `${CORE_DOCS_URL}/api/transaction#move`,
+			docs: `${CORE_DOCS_URL}/api/transaction#addchild`,
 		},
 	},
 	MOVE_INTO_OWN_SUBTREE: {

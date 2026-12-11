@@ -27,12 +27,14 @@ await doc.transaction(async (tx) => {
 })
 ```
 
-The lookup is always scoped to `parentRef`'s own direct children — it never matches an element elsewhere in the document. Lookup strategy (in order):
+The lookup is always scoped to `parentRef`'s own direct children — it never matches an element elsewhere in the document — and to those in the namespace the new child would take: the `namespace` given, else the one its parent declares the tag in. A same-name child of another namespace (a vendor `v:CCC_2` beside a `CCC_2`) is another element and never matches. Lookup strategy (in order):
 
 1. **Non-empty attributes** → first direct child matching the attribute filter.
-2. **No attributes, id present** → first direct child with that id.
+2. **No attributes, id present** → the direct child with that id; one held in another namespace is refused with `INVALID_PARENT_CHILD` (its detail names both namespaces), never returned nor created a second time.
 3. **No attributes, no id (singleton)** → first existing direct child with that tag name.
 4. **No match** → creates via `addChild`.
+
+When it creates, the child is placed as `addChild` places it: a parent that does not admit it refuses it with `INVALID_PARENT_CHILD`, and one already holding as many of it as it may with `MAX_OCCURRENCES_REACHED`.
 
 Returns `Promise<TrackedRecord<Config, ChildElement> | RawRecord<Config, ChildElement>>`.
 
@@ -67,6 +69,10 @@ await tx.addChild(parentRef, {
 A prefixed authored `name` (e.g. `ext:cAA_1`) throws `PREFIXED_ATTRIBUTE_NAME`. See [Attribute namespaces](/guide/development/helpers#attribute-namespaces).
 
 The type the child names with `xsi:type` is checked: an element whose declared type is abstract must name one (`XSI_TYPE_REQUIRED`), and only a type it may take is accepted (`XSI_TYPE_NOT_ADMITTED`). See [`xsi:type` values](/guide/development/utils#xsi-type-values).
+
+The child goes only where its parent admits it, by the rule [`move`](#move) applies (its list of admitted cases, wildcard holders included). A parent that does not admit it refuses it with `INVALID_PARENT_CHILD` before anything is staged: a caller that catches the refusal and lets the transaction commit writes nothing. A parent the definition does not know - an unknown tag `v:Y`, or a tag in a namespace it is not declared in: a vendor `v:B`, or `ext:B` where only the default namespace declares `B` - holds content the definition does not know, at any depth: an unknown tag, or a homonym in a namespace its tag is not declared in (`v:X`, `v:CCC_1`, `ext:B`). It refuses a tag the definition knows in a namespace it declares it in (`CCC_1`, `ext:BB_3`); `ensureChild` refuses only when it would create: an existing matching child is still returned. Content under such a parent is never capped, and `move` places and reorders it there as wildcard content.
+
+A declared child is capped at its `maxOccurs` under its parent: a parent already holding as many children of that tag as it may refuses one more with `MAX_OCCURRENCES_REACHED`, before anything is staged. The count is the parent's children of that tag in its namespace, those staged earlier in the transaction included; wildcard content of the same local name in another namespace is never counted, and is never capped itself (a wildcard's own `maxOccurs` is not checked here; that belongs to document validation). `move` applies the same cap (see [move](#move)).
 
 #### AddChildParams
 
@@ -148,11 +154,16 @@ await doc.transaction(async (tx) => {
 
 Returns `Promise<RawRecord<Config, Element>>` — the moved element's record, under its new parent.
 
-**Position.** Among the siblings of the same tag, as the export writes children in the definition's order:
-`before` names a child of the new parent with the element's tag, and the element goes right before it; without
-`before`, it goes right after the new parent's last child of that tag, or last when there is none. Under the same
-parent, a move is a reorder; a move to the place the element holds (`before` the element itself included) stages
-nothing.
+**Position.** Among the siblings of the same element kind - the same tag in the same namespace - as the export
+writes children in the definition's order: `before` names a child of the new parent of the element's kind, and the
+element goes right before it; without `before`, it goes right after the new parent's last child of that kind, or last
+when there is none. A ref carries no namespace, so for a declared child the new parent's other children of that tag, when there
+are any, are read once to tell a homonym in another namespace (vendor content) from the element's kind. Undeclared content - an element the new
+parent holds through a wildcard - may go `before` any child: the export writes it at its wildcard's place, and
+`before` fixes only its order among the other undeclared content; without `before`, it goes after the last child of
+its tag, or last. One limit: under a parent that declares one tag in two namespaces, the two are two kinds for
+`move`, while the export sorts them together by tag. Under the same parent, a move is a reorder; a move that leaves the order an export keeps unchanged
+(`before` the element itself included) stages nothing.
 
 **Staged.** Three `updated` operations (the element, its old parent, its new parent), one for a reorder. They fold
 with the other writes of the transaction as any update does: a move back to where the element was leaves no parent
@@ -161,18 +172,30 @@ parent. Reads inside the transaction see the new tree, and undo restores the par
 
 **Refused**, with nothing staged:
 
-| Case                                                                                        | Key                       |
-| ------------------------------------------------------------------------------------------- | ------------------------- |
-| the element or the new parent not found, or deleted earlier in the transaction              | `ELEMENT_NOT_FOUND`       |
-| the root element                                                                            | `PROTECTED_ROOT`          |
-| a new parent whose definition does not hold the element's tag (a wildcard parent holds any) | `INVALID_PARENT_CHILD`    |
-| a new parent already holding as many children of that tag as it may                         | `MAX_OCCURRENCES_REACHED` |
-| a new parent that is the element or one of its descendants                                  | `MOVE_INTO_OWN_SUBTREE`   |
-| a `before` that is no child of the new parent with the element's tag                        | `MOVE_BEFORE_NOT_SIBLING` |
+| Case                                                                                     | Key                       |
+| ---------------------------------------------------------------------------------------- | ------------------------- |
+| the element or the new parent not found, or deleted earlier in the transaction           | `ELEMENT_NOT_FOUND`       |
+| the root element                                                                         | `PROTECTED_ROOT`          |
+| a new parent that does not admit the element (see below)                                 | `INVALID_PARENT_CHILD`    |
+| a new parent already holding as many children of that tag as it may, as a declared child | `MAX_OCCURRENCES_REACHED` |
+| a new parent that is the element or one of its descendants                               | `MOVE_INTO_OWN_SUBTREE`   |
+| a `before` that is no child of the new parent with the element's tag                     | `MOVE_BEFORE_NOT_SIBLING` |
 
 The types refuse a new parent whose tag may not hold the element's tag, and a `before` of another tag. A required child
-leaving its old parent is not refused, as with `delete`. Core checks the tag only: it does not check a wildcard's
-namespace constraints, nor the moved element's own declaration under its new parent; a dialecte checks those.
+leaving its old parent is not refused, as with `delete`. Core admits the element when:
+
+- the new parent declares its tag in the element's namespace;
+- or the definition does not know the element (no tag of that local name declared in that namespace) and a wildcard
+  of the new parent admits its namespace (`##other` admits no namespace of the parent's own);
+- or the new parent is a wildcard holder of the element's namespace (`wildcardHolders`, see
+  [defineDialecte](/api/dialecte#wildcard-holders)) and its wildcard admits that namespace;
+- or the definition does not know the new parent (an unknown tag, or a tag in a namespace it is not declared in) and
+  does not know the element either: no tag of that local name declared in that namespace.
+
+A tag the definition knows is refused under any parent its definition does not list, even where a wildcard (`##any`
+and anyType included) admits its namespace. The cap counts as [addChild](#addchild) counts: a declared child is capped,
+the element itself not counted when it is reordered within its parent; wildcard content is never capped or counted. Core does not check the moved element's own declaration under its new
+parent; a dialecte checks that.
 
 `move` calls no hook and follows no reference: core is identity-agnostic. A dialecte that keeps references, paths or
 derived names in sync detects the moved elements at its commit (an updated record whose parent changed) and updates
@@ -190,6 +213,8 @@ The element itself is passed the same way: anything carrying its own `tagName` a
 ### deepClone
 
 Clones a tree record (with its entire subtree) as a new child of a parent element. All IDs are regenerated.
+
+Stored records are copied as they are: their placement under the new parent, and how many of their tag it holds, are not checked (import does not check either; that belongs to document validation).
 
 ```ts
 await doc.transaction(async (tx) => {
@@ -225,6 +250,8 @@ type CloneMapping<Config> = {
 `tx.any` extends `query.any` with mutation methods. It provides the full read+write surface without type constraints - useful for custom/private elements or dynamic tag names.
 
 See [Query — any namespace](/api/query#untyped-namespace-query-any) for the complete read-side reference.
+
+An element the definition does not know is added only under a parent whose wildcard admits its namespace, or under an element the definition does not know (see [addChild](#addchild)); `parentRef` below is such a parent.
 
 ```ts
 await doc.transaction(async (tx) => {

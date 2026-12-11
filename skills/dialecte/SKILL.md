@@ -142,7 +142,9 @@ Use the package's factory, not `new Project` / `createProjectFactory` yourself.
 ## Rules that keep code correct
 
 - **All writes inside `doc.transaction(fn)`.** One at a time on this Document: a nested or
-  overlapping one started on the same Document instance throws `CONCURRENT_TRANSACTION`. `doc.prepare(fn)` stages without committing (preview, then
+  overlapping one started on the same Document, or on any view made from it with `doc.extend` (a
+  transaction on the view while one runs on the Document, or the other way round), throws
+  `CONCURRENT_TRANSACTION`. Two separately opened Documents do not share the guard. `doc.prepare(fn)` stages without committing (preview, then
   `commit()` / `discard()`).
 - **Records are values.** Never mutate a record you got back; pass a ref or record to a method.
   Every public method accepts a ref (`{ tagName, id }`) or any record shape and normalises it with

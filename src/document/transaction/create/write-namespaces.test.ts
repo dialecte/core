@@ -31,6 +31,16 @@ const createSource = /* xml */ `
 		<D ${customId}="d" aD="d"/>
 	</Root>
 `
+/** A CC_2 whose ##other wildcard admits content the definition does not know. */
+const wildcardSource = /* xml */ `
+	<Root ${ns}>
+		<C aC="c">
+			<CC_2 ${customId}="cc2" aCC_2="w">
+				<CCC_1 aCCC_1="k"/>
+			</CC_2>
+		</C>
+	</Root>
+`
 /** The document every update case starts from: a DD_2 under a D, its declared type, no xsi:type. */
 const updateSource = /* xml */ `
 	<Root ${ns}>
@@ -364,7 +374,7 @@ describe('write - a foreign Clark xsi:type on an element the definition does not
 	type CreateCase = BaseXmlTestCase & { attributes: { name: string; value: string }[] }
 	const createCases: TestCases<CreateCase> = {
 		'{urn:f}Kind on a create of an undeclared tag → admitted, stored {urn:f}Kind as written': {
-			sourceXml: createSource,
+			sourceXml: wildcardSource,
 			attributes: [{ name: 'aDD_2', value: 'p' }, xsiType('{urn:f}Kind')],
 		},
 	}
@@ -373,8 +383,9 @@ describe('write - a foreign Clark xsi:type on an element the definition does not
 		act: async ({ source, testCase }) => {
 			await source.transaction(async (tx) => {
 				// a tag outside the typed definition and plain-string attributes: no typed overload takes them
-				await tx.addChild({ tagName: 'D', id: 'd' }, {
+				await tx.addChild({ tagName: 'CC_2', id: 'cc2' }, {
 					tagName: 'Undeclared',
+					namespace: { prefix: 'f', uri: 'urn:f' },
 					attributes: testCase.attributes,
 				} as never)
 			})

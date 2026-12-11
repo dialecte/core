@@ -24,8 +24,9 @@ import type { AnyDialecteConfig, AnyTreeRecord } from '@/types'
 
 /**
  * Parity runner over the getTree tables: each case read inside a transaction holding a staged write outside its
- * tree (a new A under the root) answers the same tree, field by field, as the committed read, and the expected shape.
- * A tree read from the root itself differs only in the root's own record (the staged A in its children, its status
+ * tree (a new F under the root, which holds none in any table's source) answers the same tree, field by field, as
+ * the committed read, and the expected shape.
+ * A tree read from the root itself differs only in the root's own record (the staged F in its children, its status
  * updated): the root is compared without those two fields, its tree in full.
  */
 async function readsTheSameTreeWithStagedWrites<GenericConfig extends AnyDialecteConfig>({
@@ -38,7 +39,7 @@ async function readsTheSameTreeWithStagedWrites<GenericConfig extends AnyDialect
 	)
 	const staged: AnyTreeRecord | undefined = await source.transaction(
 		async function readWithStagedWrite(tx) {
-			await tx.any.addChild({ tagName: 'Root' }, { tagName: 'A', attributes: {} })
+			await tx.any.addChild({ tagName: 'Root' }, { tagName: 'F', attributes: { aF: 'v' } })
 			return tx.any.getTree(testCase.ref, testCase.options as never)
 		},
 	)
@@ -80,16 +81,19 @@ type SubtreeOracleCase = BaseXmlTestCase & {
 	refs: Ref<TestDialecteConfig, ElementsOf<TestDialecteConfig>>[]
 }
 
+/** Two parents under one A: p1 (an AA_1) holding c1 (over cc1) and c2, p2 (an AA_2) holding c3. */
 const oracleXml = /* xml */ `
 	<Root ${XMLNS_DEFAULT_NAMESPACE} ${XMLNS_DEV_NAMESPACE}>
-		<A ${CUSTOM_RECORD_ID_ATTRIBUTE}="a1" aA="v">
-			<AA_1 ${CUSTOM_RECORD_ID_ATTRIBUTE}="aa1" aAA_1="v">
-				<AAA_1 ${CUSTOM_RECORD_ID_ATTRIBUTE}="aaa1" aAAA_1="v" />
+		<A aA="v">
+			<AA_1 ${CUSTOM_RECORD_ID_ATTRIBUTE}="p1" aAA_1="v">
+				<AAA_1 ${CUSTOM_RECORD_ID_ATTRIBUTE}="c1" aAAA_1="v">
+					<AAAA_1 ${CUSTOM_RECORD_ID_ATTRIBUTE}="cc1" aAAAA_1="v" />
+				</AAA_1>
+				<AAA_2 ${CUSTOM_RECORD_ID_ATTRIBUTE}="c2" aAAA_2="v" />
 			</AA_1>
-			<AA_2 ${CUSTOM_RECORD_ID_ATTRIBUTE}="aa2" aAA_2="v" />
-		</A>
-		<A ${CUSTOM_RECORD_ID_ATTRIBUTE}="a2" aA="v">
-			<AA_2 ${CUSTOM_RECORD_ID_ATTRIBUTE}="aa3" aAA_2="v" />
+			<AA_2 ${CUSTOM_RECORD_ID_ATTRIBUTE}="p2" aAA_2="1">
+				<AAA_2 ${CUSTOM_RECORD_ID_ATTRIBUTE}="c3" aAAA_2="v" />
+			</AA_2>
 		</A>
 	</Root>
 `
@@ -133,35 +137,35 @@ async function readsTheSubtreeOfTheWholeDocumentRead({
 }
 
 describe('getTree - a subtree root by levels answers its node of the whole-document read', () => {
-	const a1 = { tagName: 'A', id: 'a1' } as const
-	const a2 = { tagName: 'A', id: 'a2' } as const
+	const p1 = { tagName: 'AA_1', id: 'p1' } as const
+	const p2 = { tagName: 'AA_2', id: 'p2' } as const
 	const testCases: TestCases<SubtreeOracleCase> = {
 		'nothing staged → the same subtrees': {
 			sourceXml: oracleXml,
 			stage: async function stageNothing() {},
-			refs: [a1, a2, { tagName: 'AA_1', id: 'aa1' }],
+			refs: [p1, p2, { tagName: 'AAA_1', id: 'c1' }],
 		},
 		'a staged child created → the same subtrees': {
 			sourceXml: oracleXml,
 			stage: async function stageCreate(tx) {
-				await tx.addChild(a1, { tagName: 'AA_2', id: '0-0-0-0-1', attributes: { aAA_2: 'v' } })
+				await tx.addChild(p1, { tagName: 'AAA_2', id: '0-0-0-0-1', attributes: { aAAA_2: 'v' } })
 			},
-			refs: [a1, a2],
+			refs: [p1, p2],
 		},
 		'a staged delete and update → the same subtrees': {
 			sourceXml: oracleXml,
 			stage: async function stageDeleteAndUpdate(tx) {
-				await tx.delete({ tagName: 'AAA_1', id: 'aaa1' })
-				await tx.update({ tagName: 'AA_1', id: 'aa1' }, { attributes: { aAA_1: 'new' } })
+				await tx.delete({ tagName: 'AAAA_1', id: 'cc1' })
+				await tx.update({ tagName: 'AAA_1', id: 'c1' }, { attributes: { aAAA_1: 'new' } })
 			},
-			refs: [a1, { tagName: 'AA_1', id: 'aa1' }],
+			refs: [p1, { tagName: 'AAA_1', id: 'c1' }],
 		},
-		'a staged move from a1 to a2 → the same subtrees': {
+		'a staged move from p1 to p2 → the same subtrees': {
 			sourceXml: oracleXml,
 			stage: async function stageMove(tx) {
-				await tx.any.move({ tagName: 'AA_2', id: 'aa2' }, { parent: a2 })
+				await tx.any.move({ tagName: 'AAA_2', id: 'c2' }, { parent: p2 })
 			},
-			refs: [a1, a2],
+			refs: [p1, p2],
 		},
 	}
 

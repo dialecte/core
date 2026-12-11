@@ -12,6 +12,10 @@ export type Namespace = {
 	uri: string
 }
 
+/**
+ * A ref: a pointer to a record by id and tag. It carries no namespace, so it is no element kind: a vendor homonym
+ * and the dialecte's element share a ref's shape. Compare kinds on records (`sameElementKind`).
+ */
 export type AnyRelationship = {
 	id: string
 	tagName: string

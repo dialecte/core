@@ -18,6 +18,8 @@ QName member)
     _1 = required (minOccurs=1)
     _2 = maxOccurs=2
     _3 = maxOccurs=3
+    _4 = the wildcard-capacity sibling: a lax ##other wildcard (max 1), the _1 child, then a lax ##other
+         wildcard (unbounded); only CC_4 has one, for wildcard placement and capacity
     Attributes: a{NAME} (required), b{NAME} (optional), c{NAME} (optional, ext namespace);
     d/e/f{NAME}: declared by an xsi:type variant only (branch D)
     Branch E has no _3 element: its ext case is the qualified attribute ext:cEE_1
@@ -108,6 +110,7 @@ QName member)
 				<xs:element ref="C" minOccurs="0" />
 				<xs:element ref="D" minOccurs="0" />
 				<xs:element ref="E" minOccurs="0" />
+				<xs:element ref="F" minOccurs="0" />
 			</xs:sequence>
 			<xs:attribute name="root" type="xs:string" default="1" />
 			<xs:attribute ref="ext:root" default="2" />
@@ -349,6 +352,7 @@ QName member)
 					<xs:element ref="CC_2" />
 				</xs:choice>
 				<xs:element ref="ext:CC_3" minOccurs="0" maxOccurs="3" />
+				<xs:element ref="CC_4" minOccurs="0" />
 			</xs:sequence>
 			<xs:attribute name="aC" type="xs:string" use="required" />
 			<xs:attribute name="bC" type="xs:string" />
@@ -386,6 +390,20 @@ QName member)
 			<xs:attribute name="aCC_2" type="xs:string" use="required" />
 			<xs:attribute name="bCC_2" type="xs:string" />
 			<xs:attribute ref="ext:cCC_2" />
+		</xs:complexType>
+	</xs:element>
+
+	<!-- CC_4: the wildcard-capacity sibling (two wildcards: max 1, then unbounded) -->
+	<xs:element name="CC_4">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="1" />
+				<xs:element ref="CCC_1" />
+				<xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="unbounded" />
+			</xs:sequence>
+			<xs:attribute name="aCC_4" type="xs:string" use="required" />
+			<xs:attribute name="bCC_4" type="xs:string" />
+			<xs:attribute ref="ext:cCC_4" />
 		</xs:complexType>
 	</xs:element>
 
@@ -581,6 +599,222 @@ QName member)
 					<xs:attribute ref="ext:cEE_2" />
 				</xs:extension>
 			</xs:simpleContent>
+		</xs:complexType>
+	</xs:element>
+
+	<!-- ================================================================== -->
+	<!-- Branch F - nested twins (the same element nested in itself)         -->
+	<!-- ================================================================== -->
+	<!-- A twin pair: outer X_1, nested X_2 (admitted by X_1 and by itself) with the same children and the outer's attributes
+	     kept (aX_1, bX_1) plus its own (aX_2). The one break of the a/b/c rule: attribute names are compared, so the nested tag
+	     repeats the outer's. FZ_1, FZ_2: leaves. FA pair; FB attributes differ; FC children differ; FD siblings, no nesting;
+	     FE a wildcard child only on the nested tag; FG outer with two nested candidates; FI / FJ two outers, one nested. -->
+
+	<xs:element name="F">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FA_1" minOccurs="0" />
+				<xs:element ref="FB_1" minOccurs="0" />
+				<xs:element ref="FC_1" minOccurs="0" />
+				<xs:element ref="FD_1" minOccurs="0" />
+				<xs:element ref="FD_2" minOccurs="0" />
+				<xs:element ref="FE_1" minOccurs="0" />
+				<xs:element ref="FG_1" minOccurs="0" />
+				<xs:element ref="FI_1" minOccurs="0" />
+				<xs:element ref="FJ_1" minOccurs="0" />
+			</xs:sequence>
+			<xs:attribute name="aF" type="xs:string" use="required" />
+			<xs:attribute name="bF" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FA_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FA_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFA_1" type="xs:string" use="required" />
+			<xs:attribute name="bFA_1" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FA_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FA_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFA_1" type="xs:string" use="required" />
+			<xs:attribute name="bFA_1" type="xs:string" />
+			<xs:attribute name="aFA_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FB_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FB_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFB_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FB_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FB_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFB_2" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FC_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FC_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFC_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FC_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FC_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+				<xs:element ref="FZ_2" minOccurs="0" />
+			</xs:sequence>
+			<xs:attribute name="aFC_1" type="xs:string" use="required" />
+			<xs:attribute name="aFC_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FD_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFD_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FD_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFD_1" type="xs:string" use="required" />
+			<xs:attribute name="aFD_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FE_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FE_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFE_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FE_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="unbounded" />
+				<xs:element ref="FE_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFE_1" type="xs:string" use="required" />
+			<xs:attribute name="aFE_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FG_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FG_2" minOccurs="0" />
+				<xs:element ref="FH_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFG_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FG_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FG_2" minOccurs="0" />
+				<xs:element ref="FH_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFG_1" type="xs:string" use="required" />
+			<xs:attribute name="aFG_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FH_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FG_2" minOccurs="0" />
+				<xs:element ref="FH_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFG_1" type="xs:string" use="required" />
+			<xs:attribute name="aFH_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FI_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FI_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFI_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FJ_1">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FI_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFJ_1" type="xs:string" use="required" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FI_2">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element ref="FI_2" minOccurs="0" />
+				<xs:element ref="FZ_1" />
+			</xs:sequence>
+			<xs:attribute name="aFI_1" type="xs:string" use="required" />
+			<xs:attribute name="aFJ_1" type="xs:string" />
+			<xs:attribute name="aFI_2" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FZ_1">
+		<xs:complexType>
+			<xs:sequence>
+			</xs:sequence>
+			<xs:attribute name="aFZ_1" type="xs:string" use="required" />
+			<xs:attribute name="bFZ_1" type="xs:string" />
+		</xs:complexType>
+	</xs:element>
+
+	<xs:element name="FZ_2">
+		<xs:complexType>
+			<xs:sequence>
+			</xs:sequence>
+			<xs:attribute name="aFZ_2" type="xs:string" use="required" />
 		</xs:complexType>
 	</xs:element>
 

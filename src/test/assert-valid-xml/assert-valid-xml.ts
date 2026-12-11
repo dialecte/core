@@ -7,6 +7,7 @@ import {
 
 import { XSI_NAMESPACE } from '@/helpers/constant'
 import { isNamespaceAllowedByWildcard, resolveDefinition } from '@/utils'
+import { isChildAdmitted } from '@/utils/is-child-admitted'
 import { BYTE_ORDER_MARK } from '@/utils/xml-characters.constants'
 import { trimXmlWhitespace } from '@/utils/xml-whitespace'
 import { canonicalXsiType } from '@/utils/xsi-type'
@@ -15,6 +16,7 @@ import type { XmlAttribute } from '../xml'
 import type {
 	AssertValidXmlParams,
 	AssertValidXmlTestCasesParams,
+	CheckedParent,
 	CollectAttributeViolationsParams,
 	CollectElementViolationsParams,
 	CreateXmlSchemaAssertionsParams,
@@ -44,11 +46,12 @@ import type { AnyAttribute, ResolvedDefinition } from '@/types'
  * @intent validate an exported XML file against the schema in a test, check exported XML against the XSD structure (namespaces, allowed children, known and required attributes), assert in a test that a document is structurally valid for its schema
  */
 export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParams) {
-	const { definition, types, namespaces, schemaName = 'XML' } = params
+	const { definition, types, namespaces, schemaName = 'XML', wildcardHolders } = params
 	const dialecteConfig = {
 		definition,
 		types,
 		namespaces,
+		wildcardHolders,
 	}
 	const knownNamespaceUris: readonly string[] = Object.values(namespaces).map(
 		(namespace) => namespace.uri,
@@ -112,14 +115,20 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 	}
 
 	function isAllowedChild(params: {
+		parent: CheckedParent
 		parentDefinition: ResolvedDefinition
 		childLocalName: string
+		childNamespaceUri: string
 	}): boolean {
-		const { parentDefinition, childLocalName } = params
-		const children = parentDefinition.children
-		if (children.any === true) return true
-		if (children.sequence.includes(childLocalName)) return true
-		return childLocalName in children.details
+		const { parent, parentDefinition, childLocalName, childNamespaceUri } = params
+		if (childLocalName in parentDefinition.children.details) return true
+		return isChildAdmitted({
+			dialecteConfig,
+			definition: parentDefinition,
+			parent: parent.admitting,
+			tagName: childLocalName,
+			namespaceUri: childNamespaceUri,
+		})
 	}
 
 	/** Attribute names the element may carry, per the schema (sequence ∪ detail keys). */
@@ -226,7 +235,12 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 		// 2. containment, by what the parent holds as it applies there
 		if (
 			parent?.definition &&
-			!isAllowedChild({ parentDefinition: parent.definition, childLocalName: localName })
+			!isAllowedChild({
+				parent,
+				parentDefinition: parent.definition,
+				childLocalName: localName,
+				childNamespaceUri: element.namespaceUri,
+			})
 		) {
 			violations.push(`[containment] <${localName}> is not a valid child of <${parent.localName}>`)
 		}
@@ -242,12 +256,20 @@ export function createXmlSchemaAssertions(params: CreateXmlSchemaAssertionsParam
 			? collectAttributeViolations({ element, elementDefinition, requireComplete })
 			: []
 
+		const asParent: CheckedParent = {
+			localName,
+			admitting: {
+				tagName: localName,
+				namespace: { prefix: '', uri: element.namespaceUri },
+				attributes: element.attrs.map((attribute) => ({
+					name: storedAttributeName(attribute),
+					value: attribute.value,
+				})),
+			},
+			definition: elementDefinition,
+		}
 		const childViolations = childElements.flatMap((child) =>
-			collectElementViolations({
-				element: child,
-				parent: { localName, definition: elementDefinition },
-				requireComplete,
-			}),
+			collectElementViolations({ element: child, parent: asParent, requireComplete }),
 		)
 		return [...violations, ...attributeViolations, ...childViolations]
 	}

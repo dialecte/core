@@ -1,4 +1,4 @@
-import type { DataType, DeclarationDefinition, Facets, Namespace } from '@/types'
+import type { AnyDialecteConfig, DataType, DeclarationDefinition, Facets, Namespace } from '@/types'
 import type { DefinitionConfig, ResolvableRecord } from '@/utils/resolve-definition.types'
 import type { NamespaceLookup } from '@/utils/xsi-type.types'
 
@@ -36,11 +36,16 @@ export type ValidateValueParams = {
 /** The parent a value is checked under, as read: its tag, its parent, its attributes and id. */
 export type FormValueParent = ResolvableRecord & { readonly id: string }
 
+/** What of a dialecte config a value check reads: the definition, and the parents that hold known elements. */
+export type FormValueConfig = DefinitionConfig & Pick<AnyDialecteConfig, 'wildcardHolders'>
+
 /** Where a value is about to be written: an attribute (or, without one, the text) of a child under a parent. */
 export type FormValueParams = {
-	readonly dialecteConfig: DefinitionConfig
+	readonly dialecteConfig: FormValueConfig
 	readonly parent: FormValueParent
 	readonly tagName: string
+	/** The child's namespace, when known: a child under a vendor parent is read by its namespace's declaration. */
+	readonly namespace?: Namespace
 	/** The type the child names with xsi:type, as stored: its attributes are those of that type. */
 	readonly xsiType?: string
 	readonly attribute?: FormValueAttribute
@@ -65,6 +70,8 @@ export type FormValueTarget =
 			/** The child as declared under the parent, before it exists. */
 			readonly child: ResolvableRecord
 			readonly parentDefinition: DeclarationDefinition | undefined
+			/** The parent record: under one that is not its tag's element, the child takes its namespace's global declaration. */
+			readonly parentRecord?: ResolvableRecord
 	  }
 	| { readonly kind: 'unjudged' }
 	/** Refused before the value is read: the type the child names with xsi:type is bound nowhere. */

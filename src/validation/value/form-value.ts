@@ -5,6 +5,7 @@ import { normalizeWhiteSpace } from './whitespace'
 import { throwDialecteError } from '@/errors'
 import { readAttributeInput } from '@/helpers/attribute-input'
 import { XSD_NAMESPACE_URI, XSI_NAMESPACE } from '@/helpers/constant'
+import { isChildAdmittedByName } from '@/utils/is-child-admitted'
 import { isNamespaceAllowedByWildcard } from '@/utils/namespaces'
 import { storedNamespaceLookup } from '@/utils/qname-value'
 import { qualifiedNameOf } from '@/utils/qualified-name'
@@ -12,6 +13,7 @@ import { admittedXsiTypes, isXsiTypeAdmitted, resolveDefinition } from '@/utils/
 
 import type {
 	FormValueAttribute,
+	FormValueConfig,
 	FormValueParams,
 	FormValueParent,
 	FormValueTarget,
@@ -47,11 +49,12 @@ export function formValueTarget(params: FormValueParams): FormValueTarget {
 
 	if (read === undefined)
 		return typedOrUnjudged(
-			namedBuiltin({ dialecteConfig, child, parentDefinition, xsiType }) ??
+			namedBuiltin({ dialecteConfig, child, parent, parentDefinition, xsiType }) ??
 				definition.textContent?.type,
 		)
 	const { name, namespaceUri } = read
-	if (name === XSI_TYPE_ATTRIBUTE) return { kind: 'xsiType', child, parentDefinition }
+	if (name === XSI_TYPE_ATTRIBUTE)
+		return { kind: 'xsiType', child, parentDefinition, parentRecord: parent }
 	if (namespaceUri === XSI_NAMESPACE.uri) return UNJUDGED
 
 	const declared = definition.attributes.details[name]
@@ -84,6 +87,7 @@ export function validateFormValue(params: {
 			dialecteConfig,
 			child: target.child,
 			parentDefinition: target.parentDefinition,
+			parentRecord: target.parentRecord,
 			value,
 		})
 	if (target.kind !== 'datatype') return undefined
@@ -97,18 +101,24 @@ function childDefinition(params: FormValueParams): {
 	parentDefinition: ResolvedDefinition | undefined
 	definition: ResolvedDefinition | undefined
 } {
-	const { dialecteConfig, parent, tagName, xsiType } = params
+	const { dialecteConfig, parent, tagName, namespace, xsiType } = params
 	const parentDefinition = resolveDefinition({ dialecteConfig, record: parent })
 	const child: ResolvableRecord = {
 		tagName,
+		...(namespace === undefined ? {} : { namespace }),
 		parent: { id: parent.id, tagName: parent.tagName },
 		attributes:
 			xsiType === undefined
 				? []
 				: [{ name: XSI_TYPE_ATTRIBUTE, value: xsiType, namespace: XSI_NAMESPACE }],
 	}
-	assertHeld({ parent, parentDefinition, tagName })
-	const definition = resolveDefinition({ dialecteConfig, record: child, parentDefinition })
+	assertHeld({ dialecteConfig, parent, parentDefinition, tagName })
+	const definition = resolveDefinition({
+		dialecteConfig,
+		record: child,
+		parentDefinition,
+		parentRecord: parent,
+	})
 	return { child, parentDefinition, definition }
 }
 
@@ -120,16 +130,23 @@ function childDefinition(params: FormValueParams): {
 function namedBuiltin(params: {
 	dialecteConfig: DefinitionConfig
 	child: ResolvableRecord
+	parent: ResolvableRecord
 	parentDefinition: DeclarationDefinition | undefined
 	xsiType: string | undefined
 }): DataType | undefined {
-	const { dialecteConfig, child, parentDefinition, xsiType } = params
+	const { dialecteConfig, child, parent, parentDefinition, xsiType } = params
 	if (xsiType === undefined) return undefined
 	const named = readXsiType({ dialecteConfig, value: xsiType })
 	if (named === undefined || named.namespace !== XSD_NAMESPACE_URI) return undefined
 	const record = { ...child, attributes: [] }
-	if (!isXsiTypeAdmitted({ dialecteConfig, record, parentDefinition, typeName: named.clark }))
-		return undefined
+	const admitted = isXsiTypeAdmitted({
+		dialecteConfig,
+		record,
+		parentDefinition,
+		parentRecord: parent,
+		typeName: named.clark,
+	})
+	if (!admitted) return undefined
 	return { builtin: named.local }
 }
 
@@ -138,15 +155,20 @@ function typedOrUnjudged(type: DataType | undefined): FormValueTarget {
 	return type === undefined ? UNJUDGED : { kind: 'datatype', type }
 }
 
-/** Refuse a child the parent's declaration cannot hold (a wildcard holds any). */
+/**
+ * Refuse a child the parent's declaration cannot hold: a known tag outside its listed parents (holders aside), or
+ * unknown content no wildcard admits.
+ */
 function assertHeld(params: {
+	dialecteConfig: FormValueConfig
 	parent: FormValueParent
 	parentDefinition: ResolvedDefinition | undefined
 	tagName: string
 }): void {
-	const { parent, parentDefinition, tagName } = params
-	if (parentDefinition === undefined || parentDefinition.children.any) return
-	if (parentDefinition.children.sequence.includes(tagName)) return
+	const { dialecteConfig, parent, parentDefinition, tagName } = params
+	if (parentDefinition === undefined) return
+	if (isChildAdmittedByName({ definition: parentDefinition, parent, tagName, dialecteConfig }))
+		return
 	throwDialecteError('INVALID_PARENT_CHILD', {
 		detail: `'${parent.tagName}' cannot hold '${tagName}'.`,
 		ref: { tagName: parent.tagName, id: parent.id },
@@ -162,17 +184,19 @@ function xsiTypeIssue(params: {
 	dialecteConfig: DefinitionConfig
 	child: ResolvableRecord
 	parentDefinition: DeclarationDefinition | undefined
+	parentRecord: ResolvableRecord | undefined
 	value: string
 }): ValueIssue | undefined {
-	const { dialecteConfig, child, parentDefinition, value } = params
+	const { dialecteConfig, child, parentDefinition, parentRecord, value } = params
 	const typeName = readXsiType({ dialecteConfig, value })?.clark
 	if (typeName === undefined) return qualifiedNameIssue(value)
 	const record = { ...child, attributes: [] }
-	if (isXsiTypeAdmitted({ dialecteConfig, record, parentDefinition, typeName })) return undefined
+	if (isXsiTypeAdmitted({ dialecteConfig, record, parentDefinition, parentRecord, typeName }))
+		return undefined
 	return {
 		reason: 'datatype',
 		actual: normalizeWhiteSpace({ value, whiteSpace: 'collapse' }),
-		expected: admittedXsiTypes({ dialecteConfig, record, parentDefinition }),
+		expected: admittedXsiTypes({ dialecteConfig, record, parentDefinition, parentRecord }),
 	}
 }
 

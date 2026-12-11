@@ -1,4 +1,4 @@
-import tenAXml from './fixtures/ten-a-elements-holding-v0-to-v9.xml?raw'
+import tenLeavesXml from './fixtures/ten-bbbb-2-holding-v0-to-v9.xml?raw'
 import { COMPLETE_TAG_AT_LOOKUP } from './transaction-read-cache.constants'
 import { callsSince, openCountedProject } from './transaction-read-cache.fixtures'
 
@@ -7,10 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { StoreCalls } from './transaction-read-cache.fixtures.types'
 import type { AnyRawRecord } from '@/types'
 
-/** The `aA` values of records, in the order answered. */
+/** The `aBBBB_2` values of records, in the order answered. */
 function valuesOf(records: readonly AnyRawRecord[]): string[] {
 	return records.map(
-		(record) => record.attributes.find((attribute) => attribute.name === 'aA')?.value ?? '',
+		(record) => record.attributes.find((attribute) => attribute.name === 'aBBBB_2')?.value ?? '',
 	)
 }
 
@@ -24,18 +24,18 @@ describe('transaction read cache - the store calls of repeated lookups of one ta
 	})
 
 	async function open() {
-		const opened = await openCountedProject({ sourceXml: tenAXml })
+		const opened = await openCountedProject({ sourceXml: tenLeavesXml })
 		projects.push(opened.project)
 		return opened
 	}
 
-	it('ten lookups of A → one store lookup each up to the threshold, then one tag read, then none', async () => {
+	it('ten lookups of BBBB_2 → one store lookup each up to the threshold, then one tag read, then none', async () => {
 		const { document, calls } = await open()
 		const perLookup: StoreCalls[] = []
 		await document.transaction(async function lookTenTimes(tx) {
 			for (let index = 0; index < 10; index++) {
 				const before = { ...calls }
-				await tx.findByAttributes({ tagName: 'A', attributes: { aA: `v${index}` } })
+				await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: `v${index}` } })
 				perLookup.push(callsSince({ calls, before }))
 			}
 		})
@@ -52,7 +52,7 @@ describe('transaction read cache - the store calls of repeated lookups of one ta
 	it('one lookup in a transaction → one store lookup, nothing else', async () => {
 		const { document, calls } = await open()
 		await document.transaction(async function lookOnce(tx) {
-			await tx.findByAttributes({ tagName: 'A', attributes: { aA: 'v1' } })
+			await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: 'v1' } })
 		})
 		expect(calls).toEqual({ getByAttributes: 1, getByTagNameInDocument: 0, count: 0 })
 	})
@@ -61,11 +61,14 @@ describe('transaction read cache - the store calls of repeated lookups of one ta
 		const { document, calls } = await open()
 		const answer = await document.transaction(async function completeThenReadTag(tx) {
 			for (let index = 0; index < COMPLETE_TAG_AT_LOOKUP; index++) {
-				await tx.findByAttributes({ tagName: 'A', attributes: { aA: `v${index}` } })
+				await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: `v${index}` } })
 			}
-			await tx.addChild({ tagName: 'Root' }, { tagName: 'A', attributes: { aA: 'v10' } })
+			await tx.addChild(
+				{ tagName: 'BBB_2', id: 'free' },
+				{ tagName: 'BBBB_2', attributes: { aBBBB_2: 'v10' } },
+			)
 			const before = { ...calls }
-			const records = await tx.getRecordsByTagName('A')
+			const records = await tx.getRecordsByTagName('BBBB_2')
 			return { records: valuesOf(records).sort(), calls: callsSince({ calls, before }) }
 		})
 		expect(answer).toEqual({
@@ -76,19 +79,25 @@ describe('transaction read cache - the store calls of repeated lookups of one ta
 
 	it('one lookup asked before and after the tag completes, over staged writes → the same records in the same order', async () => {
 		const { document } = await open()
-		const filter = { aA: ['v1', 'v2', 'v3', 'v9', 'new'] }
+		const filter = { aBBBB_2: ['v1', 'v2', 'v3', 'v9', 'new'] }
 		const answers = await document.transaction(async function askAroundCompletion(tx) {
-			const [v2] = await tx.findByAttributes({ tagName: 'A', attributes: { aA: 'v2' } })
-			const [v3] = await tx.findByAttributes({ tagName: 'A', attributes: { aA: 'v3' } })
-			await tx.addChild({ tagName: 'Root' }, { tagName: 'A', attributes: { aA: 'v1' } })
-			await tx.addChild({ tagName: 'Root' }, { tagName: 'A', attributes: { aA: 'new' } })
-			await tx.update(v2, { attributes: { aA: 'v9' } })
+			const [v2] = await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: 'v2' } })
+			const [v3] = await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: 'v3' } })
+			await tx.addChild(
+				{ tagName: 'BBB_2', id: 'free' },
+				{ tagName: 'BBBB_2', attributes: { aBBBB_2: 'v1' } },
+			)
+			await tx.addChild(
+				{ tagName: 'BBB_2', id: 'free' },
+				{ tagName: 'BBBB_2', attributes: { aBBBB_2: 'new' } },
+			)
+			await tx.update(v2, { attributes: { aBBBB_2: 'v9' } })
 			await tx.delete(v3)
-			const fromStore = await tx.findByAttributes({ tagName: 'A', attributes: filter })
+			const fromStore = await tx.findByAttributes({ tagName: 'BBBB_2', attributes: filter })
 			for (let index = 0; index < COMPLETE_TAG_AT_LOOKUP; index++) {
-				await tx.findByAttributes({ tagName: 'A', attributes: { aA: `v${index}` } })
+				await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: `v${index}` } })
 			}
-			const fromMemory = await tx.findByAttributes({ tagName: 'A', attributes: filter })
+			const fromMemory = await tx.findByAttributes({ tagName: 'BBBB_2', attributes: filter })
 			return {
 				fromStore: fromStore.map((record) => `${record.id} ${record.status}`),
 				fromMemory: fromMemory.map((record) => `${record.id} ${record.status}`),
@@ -103,12 +112,12 @@ describe('transaction read cache - the store calls of repeated lookups of one ta
 		const { document, calls } = await open()
 		const answers = await document.transaction(async function lookTogether(tx) {
 			for (let index = 1; index < COMPLETE_TAG_AT_LOOKUP; index++) {
-				await tx.findByAttributes({ tagName: 'A', attributes: { aA: `v${index}` } })
+				await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: `v${index}` } })
 			}
 			const before = { ...calls }
 			const together = await Promise.all(
 				['v1', 'v2', 'v3', 'v4', 'v5'].map(function lookUp(value) {
-					return tx.findByAttributes({ tagName: 'A', attributes: { aA: value } })
+					return tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: value } })
 				}),
 			)
 			return {

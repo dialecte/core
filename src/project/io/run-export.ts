@@ -1,15 +1,16 @@
+import { orderFrameChildren } from './order-frame-children'
 import { resolveConfig } from './resolve-config'
 
 import { throwDialecteError } from '@/errors'
 import { createPerf } from '@/perf'
 import { EXPORT_BATCH_SIZE } from '@/store/store.constants'
-import { orderByConfigSequence } from '@/utils'
 import { tellListener } from '@/utils/tell-listener'
 import { TOLD_OF } from '@/utils/tell-listener.constants'
 import { yieldToQueue } from '@/utils/yield-to-queue'
 import { isDocumentRoot } from '@/xml/build/document-root'
 import { createXmlWriter } from '@/xml/build/xml-writer'
 
+import type { FrameChildren } from './order-frame-children.types'
 import type { ExportAttempt, ExportFrame, ExportPass, RunExportParams } from './run-export.types'
 import type { Perf } from '@/perf'
 import type { DocumentRecord } from '@/project/types'
@@ -128,7 +129,9 @@ async function exportOnce(
 		parts: [],
 		recordsWritten: 0,
 	}
-	const frames: ExportFrame[] = [openFrame({ pass, record: rootRecord, config })]
+	const rootFrame = await openFrame({ pass, record: rootRecord, config, batchSize })
+	if (!rootFrame) return { status: 'moved' }
+	const frames: ExportFrame[] = [rootFrame]
 	if (pass.recordsWritten % batchSize === 0 && (await endBatch(pass))) return { status: 'moved' }
 
 	while (frames.length > 0) {
@@ -158,7 +161,9 @@ async function exportOnce(
 				ref: { tagName: frame.record.tagName, id: frame.record.id },
 			})
 		}
-		frames.push(openFrame({ pass, record: child, config }))
+		const childFrame = await openFrame({ pass, record: child, config, batchSize })
+		if (!childFrame) return { status: 'moved' }
+		frames.push(childFrame)
 		if (pass.recordsWritten % batchSize === 0 && (await endBatch(pass))) return { status: 'moved' }
 	}
 
@@ -176,27 +181,40 @@ async function exportOnce(
 	}
 }
 
-/** Open the record's element and the frame its children are written from, in the dialecte's sequence. */
-function openFrame(params: {
+/**
+ * Open the record's element and the frame its children are written from, in the dialecte's sequence
+ * (`orderFrameChildren`). `undefined` when the document moved while a child's record was missing.
+ */
+async function openFrame(params: {
 	pass: ExportPass
 	record: AnyRawRecord
 	config: AnyDialecteConfig
-}): ExportFrame {
-	const { pass, record, config } = params
+	batchSize: number
+}): Promise<ExportFrame | undefined> {
+	const { pass, record, config, batchSize } = params
 	pass.perf.time('export::write', () => pass.writer.openElement({ record }))
 	pass.recordsWritten++
-	return {
-		record,
-		childRefs: orderByConfigSequence({
-			parentTagName: record.tagName,
-			children: record.children,
-			childrenConfig: config.children,
-			definition: config.definition,
-		}),
-		next: 0,
-		chunk: [],
-		chunkStart: 0,
+	pass.perf.start('export::read')
+	let ordered: FrameChildren
+	try {
+		ordered = await orderFrameChildren({
+			source: pass.source,
+			documentId: pass.documentId,
+			record,
+			config,
+			batchSize,
+		})
+	} finally {
+		pass.perf.stop('export::read')
 	}
+	if (ordered.missing) {
+		if (await hasMoved(pass)) return undefined
+		throwDialecteError('EXPORT_ORPHAN_CHILD_REF', {
+			detail: `Parent '${record.tagName}' references non-existent child '${ordered.missing.tagName}' (id: ${ordered.missing.id})`,
+			ref: { tagName: record.tagName, id: record.id },
+		})
+	}
+	return { record, childRefs: ordered.childRefs, next: 0, chunk: ordered.chunk, chunkStart: 0 }
 }
 
 /** The record of the document's root element: the root tag, with no parent. */

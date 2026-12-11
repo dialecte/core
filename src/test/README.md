@@ -4,7 +4,7 @@ Auto-generated test fixtures for comprehensive SDK testing.
 
 ## Structure - Rule of 3
 
-**121 elements** following the "Rule of 3" pattern:
+**121 elements** (branches A, B, C; branches D, E and F are described below) following the "Rule of 3" pattern:
 
 - Root → A, B, C (3 branches)
 - Each element → \_1, \_2, \_3 children (3 siblings)
@@ -25,9 +25,16 @@ Same pattern for B and C branches:
 ```
 B → BB_1, BB_2, BB_3 → BBB_1, BBB_2, BBB_3 → BBBB_1, BBBB_2, BBBB_3
 C → CC_1, CC_2, CC_3 → CCC_1, CCC_2, CCC_3 → CCCC_1, CCCC_2, CCCC_3
+C → CC_4 → CCC_1
 ```
 
-**Element count**: 1 (Root) + 3 (branches) + 9 + 27 + 81 = **121 elements**
+**`_4` = the wildcard-capacity sibling**: a lax `##other` wildcard (max 1), the `_1` child, then a lax `##other`
+wildcard (unbounded). Only `CC_4` has one; it exists for wildcard placement and capacity, and holds the existing
+`CCC_1` only. It breaks the Rule of 3 on purpose, and its attributes follow the a/b/c rule (`aCC_4`, `bCC_4`,
+`ext:cCC_4`).
+
+**Element count** (A, B, C): 1 (Root) + 3 (branches) + 9 + 27 + 81 = **121 elements**, plus `CC_4` = **122**; branches D,
+E and F add their own.
 
 ### Branch D - xsi:type
 
@@ -51,6 +58,22 @@ One level, no `_3` element (its ext case is the qualified attribute `ext:cEE_1`)
 ```
 E → EE_1 (aEE_1 xs:QName, bEE_1 NOTATION over dflt:nEE_1 / dflt:nEE_2, ext:cEE_1 a list of xs:QName)
     EE_2 (maxOccurs 2; text xs:QName, aEE_2 a union of xs:integer then xs:QName)
+```
+
+### Branch F - nested twins
+
+The same element nested in itself, for the tag family (`readTagFamily`, `landingTag`). One level under `F`, 19 elements. Two
+breaks of the rules above, on purpose: the groups are named `FA` to `FJ` with a `FZ` leaf pool (never a `_3` suffix, which
+would mean the ext namespace), and a twin repeats the attribute names of its outer tag, because the rule compares names.
+
+```
+FA_1 (aFA_1, bFA_1) / FA_2 (aFA_1, bFA_1, aFA_2)   a pair: children FA_2, FZ_1 on both, FA_2 nested in both
+FB_1 / FB_2   decoy: attribute names are not a subset (aFB_1 vs aFB_2)
+FC_1 / FC_2   decoy: FC_2 has one child more (FZ_2)
+FD_1, FD_2    decoy: siblings with the same children, no nesting
+FE_1 / FE_2   decoy: only FE_2 admits a wildcard child
+FG_1 / FG_2, FH_2   FG_1 has two nested candidates (ambiguous under FG_1)
+FI_1, FJ_1 / FI_2   FI_2 has two outer tags, both admitted by F (ambiguous under F)
 ```
 
 ## Attributes

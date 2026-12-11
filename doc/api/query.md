@@ -213,6 +213,8 @@ const results = await doc.query.findDescendants(ref, {
 
 **Reads:** under an element that is not the document root, a flat collect reads the subtree top-down: the element, then one store `getMany` per level, following only the children that can hold a collected tag - a child whose tag is collected, or whose definition's descendants hold a collected tag. Content the definition does not list is followed: an element it does not know, the content of an xs:any child or of a transparent element; a collected tag the definition does not know makes the walk follow every branch. An unconditionally omitted tag is never read, a record a conditional `omit` matches is neither collected nor followed. Records moved are the branches that can hold a collected tag, calls the depth of the subtree. A descendant placed where the definition allows no such tag, under elements the definition knows, is not found there.
 
+**Element kinds:** a collected tag the definition knows is answered only for its own element - its tag in a namespace the definition declares it in. A homonym in another namespace (a vendor `v:B`, `ext:B` where only the default namespace declares `B`) is not collected; a collected tag the definition does not know is matched by name. Content below a homonym is open: the walk reads it, and a collected element under vendor content is found. A child the parent's wildcard may hold, of a tag that is not one of its declared children, is read too. Tag reads (`getRecordsByTagName`) and children reads (`getChildren`) still answer homonyms: read by tag, or walk children, to reach them. One limit: the children of a homonym whose tag is a declared child of its parent (a vendor `v:CCC_2` under `CC_2`) are pruned by tag, as the dialecte's element of that tag would be.
+
 Under the document root, a flat collect reads the records of each tag name from the store's tag index, climbing their parent chains only when `omit` is given (it relies on every record of a document lying under its root). The path form reads level by level. Both switch to one whole-document read once a call has issued more store reads (by id or by tag name) than that read is worth for this document - its record count times a per-record cost measured on IndexedDB, and never before 128 reads. The dev perf counters `core::store::get`, `core::store::getMany`, `core::store::getByTagName`, `core::store::count` and `core::store::getByDocumentId` show which path a call took.
 
 The element itself is answered when its own tag is collected and it matches; an element whose tag is unconditionally omitted answers nothing.
@@ -558,7 +560,7 @@ definition?.attributes.details.aAAA_1?.required
 // → whether `aAAA_1` is required under THIS parent (AA_1 vs AA_2, when the schema declares AAA_1 differently under each)
 ```
 
-Returns `undefined` when the ref points at no record or at a tag the dialecte does not know. When you already hold the record, the synchronous `resolveDefinition({ dialecteConfig, record })` from `@dialecte/core/utils` gives the same answer without a lookup.
+Returns `undefined` when the ref points at no record, at a tag the dialecte does not know, or at a record in a namespace its tag is not declared in (a vendor or dialecte-namespace homonym: it is not the dialecte's element). When you already hold the record, the synchronous `resolveDefinition({ dialecteConfig, record })` from `@dialecte/core/utils` gives the same answer without a lookup.
 
 ### Schema defaults — the `defaults` option
 

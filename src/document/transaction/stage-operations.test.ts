@@ -131,12 +131,16 @@ describe('a staged write holding a character XML does not allow', () => {
 		'a child added in a namespace whose URI holds a form feed → refused, naming the namespace': {
 			sourceXml: /* xml */ `
 				<Root ${ns}>
-					<A ${customId}="a1" aA="x"/>
+					<C ${customId}="c1" aC="c">
+						<CC_2 ${customId}="cc2" aCC_2="w">
+							<CCC_1 ${customId}="k" aCCC_1="k" />
+						</CC_2>
+					</C>
 				</Root>
 			`,
 			write: function addChildNamespacedElement(tx) {
-				return tx.addChild(
-					{ tagName: 'A', id: 'a1' },
+				return tx.any.addChild(
+					{ tagName: 'CC_2', id: 'cc2' },
 					{
 						id: '00000000-0000-4000-8000-000000000004',
 						tagName: 'AA_1',
@@ -213,12 +217,16 @@ describe('a staged write holding a character XML does not allow', () => {
 		'a child added in a namespace whose prefix holds a vertical tab → refused, naming the prefix': {
 			sourceXml: /* xml */ `
 				<Root ${ns}>
-					<A ${customId}="a1" aA="x"/>
+					<C ${customId}="c1" aC="c">
+						<CC_2 ${customId}="cc2" aCC_2="w">
+							<CCC_1 ${customId}="k" aCCC_1="k" />
+						</CC_2>
+					</C>
 				</Root>
 			`,
 			write: function addChildElementPrefix(tx) {
-				return tx.addChild(
-					{ tagName: 'A', id: 'a1' },
+				return tx.any.addChild(
+					{ tagName: 'CC_2', id: 'cc2' },
 					{
 						id: '00000000-0000-4000-8000-000000000007',
 						tagName: 'AA_1',
@@ -238,12 +246,16 @@ describe('a staged write holding a character XML does not allow', () => {
 		'a child added with a tag name holding a form feed (untyped) → refused, naming the tag name': {
 			sourceXml: /* xml */ `
 				<Root ${ns}>
-					<A ${customId}="a1" aA="x"/>
+					<C ${customId}="c1" aC="c">
+						<CC_2 ${customId}="cc2" aCC_2="w">
+							<CCC_1 ${customId}="k" aCCC_1="k" />
+						</CC_2>
+					</C>
 				</Root>
 			`,
 			write: function addChildTagName(tx) {
 				return tx.any.addChild(
-					{ tagName: 'A', id: 'a1' },
+					{ tagName: 'CC_2', id: 'cc2' },
 					{ id: '00000000-0000-4000-8000-000000000008', tagName: 'X\u{C}', attributes: {} },
 				)
 			},
@@ -253,7 +265,7 @@ describe('a staged write holding a character XML does not allow', () => {
 				part: 'name',
 				character: 'U+000C',
 			},
-			expectedQueries: ['//default:A[@aA="x"][not(*)]'],
+			expectedQueries: ['//default:CC_2[count(*)=1]/default:CCC_1'],
 		},
 		'pin, as before: an update setting a value holding a no-break space and U+2028 → written': {
 			sourceXml: /* xml */ `

@@ -1,8 +1,11 @@
+import { assertBelowMaxOccurrences } from '../assert-below-max-occurrences'
+import { assertChildAdmitted } from '../assert-child-admitted'
 import { stageOperations } from '../stage-operations'
 
 import { findAncestors, getRecord, getRecords } from '@/document'
-import { toRawRecord, toRef } from '@/helpers'
-import { childOccurrences, invariant, resolveDefinition } from '@/utils'
+import { sameElementKind, toRawRecord, toRef } from '@/helpers'
+import { invariant } from '@/utils'
+import { isDeclaredChild } from '@/utils/is-child-admitted'
 
 import type { AnyRefOf } from './move.types'
 import type { Context, Ref } from '@/document'
@@ -47,17 +50,18 @@ export async function stageMove<
 		key: 'ELEMENT_NOT_FOUND',
 		ref: parentRef,
 	})
-	assertParentAdmits({ context, record, newParent })
+	const declared = await assertParentAdmits({ context, record, newParent })
 	await assertNotIntoOwnSubtree({ context, record, newParent })
-	assertBeforeIsSibling({ record, newParent, beforeRef })
+	const kind = declared ? await sameKindIdsOf({ context, record, newParent }) : undefined
+	assertBeforeIsSibling({ record, newParent, beforeRef, kind })
 
 	const unmoved = toRawRecord(record) as RawRecord<GenericConfig, GenericElement>
 	const sameParent = newParent.id === record.parent.id
 	if (sameParent && beforeRef?.id === record.id) return unmoved
 
-	const children = placeAmongChildren({ record, newParent, beforeRef })
+	const children = placeAmongChildren({ record, newParent, beforeRef, kind })
 	if (sameParent) {
-		if (!sameTagOrder({ tagName: record.tagName, left: children, right: newParent.children }))
+		if (!sameOrder({ kind, left: children, right: newParent.children }))
 			stageOperations({
 				context,
 				operations: [updated({ record: newParent, change: { children } })],
@@ -86,39 +90,65 @@ export async function stageMove<
 }
 
 /**
- * The new parent's definition must hold the moved tag (a wildcard parent admits any tag), and hold fewer children of
- * that tag than it may: the moved record is not counted when it stays under that parent.
+ * The new parent must admit the moved element (`assertChildAdmitted`: by its definition, or, under a parent the
+ * definition does not know, content the definition does not know) and hold fewer of it than it may when it is a
+ * declared child (`assertBelowMaxOccurrences`: wildcard content and content under an unknown parent are never capped;
+ * the moved record is not counted when it stays under that parent). `true` when the moved record is the new parent's
+ * declared child (`isDeclaredChild`), `false` for undeclared content - every child of an unknown parent.
  */
-function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
+async function assertParentAdmits<GenericConfig extends AnyDialecteConfig>(params: {
 	context: Context<GenericConfig>
 	record: AnyTrackedRecord<GenericConfig>
 	newParent: AnyTrackedRecord<GenericConfig>
-}): void {
+}): Promise<boolean> {
 	const { context, record, newParent } = params
-	const parentRef = { tagName: newParent.tagName, id: newParent.id }
-	const definition = resolveDefinition({
+	const definition = assertChildAdmitted({
 		dialecteConfig: context.dialecteConfig,
-		record: newParent,
-	})
-	const admitted =
-		definition !== undefined &&
-		(definition.children.any === true || definition.children.sequence.includes(record.tagName))
-	invariant(admitted, {
-		detail: `${newParent.tagName} may not hold ${record.tagName}`,
-		key: 'INVALID_PARENT_CHILD',
-		ref: parentRef,
+		parent: newParent,
+		tagName: record.tagName,
+		namespaceUri: record.namespace.uri,
 	})
 
-	const max = childOccurrences({ definition })[record.tagName]?.max
-	if (max === undefined) return
-	const held = newParent.children.filter(
-		(child) => child.tagName === record.tagName && child.id !== record.id,
-	).length
-	invariant(held < max, {
-		detail: `${newParent.tagName} already holds ${held} ${record.tagName}, the most it may`,
-		key: 'MAX_OCCURRENCES_REACHED',
-		ref: parentRef,
+	await assertBelowMaxOccurrences({
+		context,
+		definition,
+		parent: newParent,
+		child: { id: record.id, tagName: record.tagName, namespaceUri: record.namespace.uri },
 	})
+	// under a parent the definition does not know, every child is undeclared content
+	return (
+		definition !== undefined &&
+		isDeclaredChild({
+			dialecteConfig: context.dialecteConfig,
+			definition,
+			tagName: record.tagName,
+			namespaceUri: record.namespace.uri,
+		})
+	)
+}
+
+/**
+ * The ids of the new parent's children of the moved record's element kind (`sameElementKind`), the moved record
+ * among them. A ref carries no namespace: the children of its tag are read once, when there are any - the set the
+ * occurrence cap reads, so the read is the transaction's cached one.
+ */
+async function sameKindIdsOf<GenericConfig extends AnyDialecteConfig>(params: {
+	context: Context<GenericConfig>
+	record: AnyTrackedRecord<GenericConfig>
+	newParent: AnyTrackedRecord<GenericConfig>
+}): Promise<Set<string>> {
+	const { context, record, newParent } = params
+	const homonyms = newParent.children.filter(function isOtherOfTag(child) {
+		return child.tagName === record.tagName && child.id !== record.id
+	})
+	if (homonyms.length === 0) return new Set([record.id])
+	const siblings = await getRecords({ context, refs: homonyms as AnyRefOf<GenericConfig>[] })
+	const ids: string[] = []
+	for (const sibling of siblings) {
+		if (sibling !== undefined && sameElementKind({ left: sibling, right: record }))
+			ids.push(sibling.id)
+	}
+	return new Set([record.id, ...ids])
 }
 
 /** The new parent may be neither the moved record nor below it: one walk up from the new parent. */
@@ -146,19 +176,27 @@ async function assertNotIntoOwnSubtree<GenericConfig extends AnyDialecteConfig>(
 	})
 }
 
-/** `before`, when given, must be a child of the new parent with the moved record's tag. */
+/**
+ * `before`, when given, must be a child of the new parent: of the moved record's element kind (`kind`) for a declared
+ * child, any child for undeclared content - the export places it in its wildcard's slot, `before` fixes only its order
+ * among the other undeclared content.
+ */
 function assertBeforeIsSibling<GenericConfig extends AnyDialecteConfig>(params: {
 	record: AnyTrackedRecord<GenericConfig>
 	newParent: AnyTrackedRecord<GenericConfig>
 	beforeRef: AnyRefOf<GenericConfig> | undefined
+	kind: ReadonlySet<string> | undefined
 }): void {
-	const { record, newParent, beforeRef } = params
+	const { record, newParent, beforeRef, kind } = params
 	if (beforeRef === undefined) return
 	const sibling =
-		beforeRef.tagName === record.tagName &&
 		newParent.children.some(
-			(child) => child.id === beforeRef.id && child.tagName === record.tagName,
-		)
+			(child) => child.id === beforeRef.id && child.tagName === beforeRef.tagName,
+		) &&
+		(kind === undefined ||
+			(beforeRef.tagName === record.tagName &&
+				beforeRef.id !== undefined &&
+				kind.has(beforeRef.id)))
 	invariant(sibling, {
 		detail: `${beforeRef.tagName} ${beforeRef.id} is no ${record.tagName} child of ${newParent.tagName} ${newParent.id}`,
 		key: 'MOVE_BEFORE_NOT_SIBLING',
@@ -168,16 +206,19 @@ function assertBeforeIsSibling<GenericConfig extends AnyDialecteConfig>(params: 
 
 /**
  * The new parent's children with the moved record placed: right before `before`, else right after the last child of
- * its tag, else last.
+ * its element kind (`kind`, for a declared child) or of its tag (undeclared content), else last.
  */
 function placeAmongChildren<GenericConfig extends AnyDialecteConfig>(params: {
 	record: AnyTrackedRecord<GenericConfig>
 	newParent: AnyTrackedRecord<GenericConfig>
 	beforeRef: AnyRefOf<GenericConfig> | undefined
+	kind: ReadonlySet<string> | undefined
 }): AnyRelationship[] {
-	const { record, newParent, beforeRef } = params
+	const { record, newParent, beforeRef, kind } = params
 	const others = newParent.children.filter((child) => child.id !== record.id)
-	const lastOfTag = others.findLastIndex((child) => child.tagName === record.tagName)
+	const lastOfTag = others.findLastIndex((child) =>
+		kind === undefined ? child.tagName === record.tagName : kind.has(child.id),
+	)
 	const afterTag = lastOfTag === -1 ? others.length : lastOfTag + 1
 	const index =
 		beforeRef === undefined ? afterTag : others.findIndex((child) => child.id === beforeRef.id)
@@ -185,21 +226,30 @@ function placeAmongChildren<GenericConfig extends AnyDialecteConfig>(params: {
 	return [...others.slice(0, index), moved, ...others.slice(index)]
 }
 
-/** Whether both children lists hold the children of that tag in the same order: the order an export keeps. */
-function sameTagOrder(params: {
-	tagName: string
+/**
+ * Whether both children lists hold the same order an export keeps: the order of the moved record's element kind
+ * (`kind`) for a declared child, the whole list for undeclared content (its order among the other undeclared content
+ * is kept by the export).
+ */
+function sameOrder(params: {
+	kind: ReadonlySet<string> | undefined
 	left: readonly AnyRelationship[]
 	right: readonly AnyRelationship[]
 }): boolean {
-	const { tagName, left, right } = params
-	const leftIds = idsOfTag({ tagName, children: left })
-	const rightIds = idsOfTag({ tagName, children: right })
+	const { kind, left, right } = params
+	const leftIds = idsOfKind({ kind, children: left })
+	const rightIds = idsOfKind({ kind, children: right })
 	return leftIds.length === rightIds.length && leftIds.every((id, index) => id === rightIds[index])
 }
 
-function idsOfTag(params: { tagName: string; children: readonly AnyRelationship[] }): string[] {
-	const { tagName, children } = params
-	return children.filter((child) => child.tagName === tagName).map((child) => child.id)
+function idsOfKind(params: {
+	kind: ReadonlySet<string> | undefined
+	children: readonly AnyRelationship[]
+}): string[] {
+	const { kind, children } = params
+	return children
+		.filter((child) => kind === undefined || kind.has(child.id))
+		.map((child) => child.id)
 }
 
 /** An `updated` operation: the record as read, then with the change applied. */

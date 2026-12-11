@@ -29,7 +29,7 @@ async function importOne(project: Project<AnyDialecteConfig>): Promise<string> {
 	return documentId
 }
 
-async function commitChild(params: {
+async function commitRootChange(params: {
 	project: Project<AnyDialecteConfig>
 	documentId: string
 }): Promise<void> {
@@ -37,7 +37,7 @@ async function commitChild(params: {
 	const doc = project.openDocument(documentId)
 	await doc.transaction(async (tx) => {
 		const root = await tx.getRoot()
-		tx.addChild(root, { tagName: 'A', attributes: [] })
+		await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 	})
 }
 
@@ -84,7 +84,7 @@ describe('canUndo/canRedo history status', () => {
 		cleanups.push(() => project.destroy())
 
 		const documentId = await importOne(project)
-		await commitChild({ project, documentId })
+		await commitRootChange({ project, documentId })
 		// No settle(): a local commit refreshes the flags inline, not via a
 		// channel round-trip.
 
@@ -98,7 +98,7 @@ describe('canUndo/canRedo history status', () => {
 		cleanups.push(() => project.destroy())
 
 		const documentId = await importOne(project)
-		await commitChild({ project, documentId })
+		await commitRootChange({ project, documentId })
 
 		const before = project.state.documents.get(documentId)?.lastUpdate
 		await project.undo(documentId)
@@ -114,7 +114,7 @@ describe('canUndo/canRedo history status', () => {
 		cleanups.push(() => project.destroy())
 
 		const documentId = await importOne(project)
-		await commitChild({ project, documentId })
+		await commitRootChange({ project, documentId })
 		await project.undo(documentId)
 		await project.redo(documentId)
 
@@ -128,12 +128,12 @@ describe('canUndo/canRedo history status', () => {
 		cleanups.push(() => project.destroy())
 
 		const documentId = await importOne(project)
-		await commitChild({ project, documentId })
-		await commitChild({ project, documentId })
+		await commitRootChange({ project, documentId })
+		await commitRootChange({ project, documentId })
 		await project.undo(documentId)
 		expect(project.state.documents.get(documentId)?.canRedo).toBe(true)
 
-		await commitChild({ project, documentId })
+		await commitRootChange({ project, documentId })
 		await waitUntil({ predicate: () => project.state.documents.get(documentId)?.canRedo === false })
 
 		const entry = project.state.documents.get(documentId)
@@ -146,7 +146,7 @@ describe('canUndo/canRedo history status', () => {
 		const project = await openProject(name)
 
 		const documentId = await importOne(project)
-		await commitChild({ project, documentId })
+		await commitRootChange({ project, documentId })
 		await waitUntil({ predicate: () => project.state.documents.get(documentId)?.canUndo === true })
 		await project.close()
 
@@ -167,7 +167,7 @@ describe('canUndo/canRedo history status', () => {
 		cleanups.push(async () => projectB.close())
 		cleanups.push(() => projectA.destroy())
 
-		await commitChild({ project: projectA, documentId })
+		await commitRootChange({ project: projectA, documentId })
 		await waitUntil({ predicate: () => projectB.state.documents.get(documentId)?.canUndo === true })
 
 		const entryB = projectB.state.documents.get(documentId)

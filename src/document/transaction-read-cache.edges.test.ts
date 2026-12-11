@@ -1,4 +1,4 @@
-import tenAXml from './fixtures/ten-a-elements-holding-v0-to-v9.xml?raw'
+import tenLeavesXml from './fixtures/ten-bbbb-2-holding-v0-to-v9.xml?raw'
 import { COMPLETE_TAG_AT_LOOKUP } from './transaction-read-cache.constants'
 import { callsSince, openCountedProject } from './transaction-read-cache.fixtures'
 
@@ -17,7 +17,7 @@ describe('transaction read cache - edges', () => {
 	})
 
 	it('a tag holding no record → read whole at its 8th lookup, the 9th answers none with no store call', async () => {
-		const { project, document, calls } = await openCountedProject({ sourceXml: tenAXml })
+		const { project, document, calls } = await openCountedProject({ sourceXml: tenLeavesXml })
 		projects.push(project)
 		const ninth = await document.transaction(async function lookUpAnEmptyTag(tx) {
 			for (let index = 0; index < COMPLETE_TAG_AT_LOOKUP; index++) {
@@ -35,7 +35,7 @@ describe('transaction read cache - edges', () => {
 
 	it('a document of a million records → the tag read whole at lookup 500, the record count read once', async () => {
 		const { project, document, calls } = await openCountedProject({
-			sourceXml: tenAXml,
+			sourceXml: tenLeavesXml,
 			documentCount: 1_000_000,
 		})
 		projects.push(project)
@@ -44,7 +44,7 @@ describe('transaction read cache - edges', () => {
 			const phases: StoreCalls[] = []
 			let mark = { ...calls }
 			for (let index = 1; index <= 501; index++) {
-				await tx.findByAttributes({ tagName: 'A', attributes: { aA: `v${index % 10}` } })
+				await tx.findByAttributes({ tagName: 'BBBB_2', attributes: { aBBBB_2: `v${index % 10}` } })
 				if (index === 499 || index === 500 || index === 501) {
 					phases.push(callsSince({ calls, before: mark }))
 					mark = { ...calls }

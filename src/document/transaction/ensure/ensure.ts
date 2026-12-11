@@ -1,6 +1,8 @@
 import { stageAddChild } from '../create/create'
 
-import { getChildren, matchesAttributeFilter } from '@/document'
+import { getChildren, getRecord, matchesAttributeFilter } from '@/document'
+import { invariant, resolveDefinition } from '@/utils'
+import { childNamespaceOf } from '@/utils/resolve-definition'
 
 import type { AddChildParams, ChildAttributesOf } from '../create/create.types'
 import type { Context, FilterAttributes, Query, Ref } from '@/document'
@@ -16,10 +18,12 @@ import type {
 /**
  * Get an existing child record or create it under the given parent.
  *
- * Lookup is always scoped to the direct children of `parentRef` (never document-wide),
- * in this order:
+ * Lookup is always scoped to the direct children of `parentRef` (never document-wide), and to siblings in the
+ * namespace the new child would take (`childNamespaceOf`: the one given, else the one its parent declares it in; a
+ * same-name sibling of another namespace is another element), in this order:
  * 1. Non-empty attributes → first sibling matching the attribute filter.
- * 2. No attributes, id present → first sibling with that id.
+ * 2. No attributes, id present → the sibling with that id; one of another namespace is refused
+ *    (`INVALID_PARENT_CHILD`), never returned nor created twice.
  * 3. No attributes, no id (singleton) → first existing sibling with that tag name.
  * 4. No match → creates.
  *
@@ -47,18 +51,45 @@ export async function stageEnsureChild<
 
 	const filter = toFilterAttributes<GenericConfig, GenericChildElement>(childParams.attributes)
 
-	const siblings = await getChildren({
+	const sameName = await getChildren({
 		context,
 		ref: parentRef,
 		tagName: childParams.tagName,
 	})
+	// no same-name child: nothing to match, the namespace is the new child's affair
+	if (sameName.length === 0)
+		return stageAddChild({ dialecteConfig, hooks, context, query, parentRef, params: childParams })
 
+	const namespaceUri = await newChildNamespaceUri({
+		dialecteConfig,
+		context,
+		parentRef,
+		childParams,
+	})
+
+	if (filter === undefined && childParams.id !== undefined) {
+		const byId = sameName.find((sibling) => sibling.id === childParams.id)
+		invariant(
+			byId === undefined || namespaceUri === undefined || byId.namespace.uri === namespaceUri,
+			{
+				detail: `${childParams.tagName} '${childParams.id}' is held in ${byId?.namespace.uri}, not ${namespaceUri}`,
+				key: 'INVALID_PARENT_CHILD',
+				ref: parentRef,
+			},
+		)
+		if (byId) return byId
+	}
+
+	const siblings =
+		namespaceUri === undefined
+			? sameName
+			: sameName.filter((sibling) => sibling.namespace.uri === namespaceUri)
 	const existing = filter
 		? siblings.find((sibling) =>
 				matchesAttributeFilter({ dialecteConfig, record: sibling, attributeFilter: filter }),
 			)
 		: childParams.id !== undefined
-			? siblings.find((sibling) => sibling.id === childParams.id)
+			? undefined
 			: siblings[0]
 
 	if (existing) return existing
@@ -91,4 +122,28 @@ function toFilterAttributes<
 
 	const hasValues = Object.values(valueObject).some((value) => value !== undefined && value !== '')
 	return hasValues ? (valueObject as FilterAttributes<GenericConfig, GenericElement>) : undefined
+}
+
+/**
+ * The namespace URI the child ensureChild would create takes (`childNamespaceOf`, as standardizing decides it under
+ * its parent); `undefined` for a tag the definition does not know, given no namespace.
+ */
+async function newChildNamespaceUri<GenericConfig extends AnyDialecteConfig>(params: {
+	dialecteConfig: GenericConfig
+	context: Context<GenericConfig>
+	parentRef: Ref<GenericConfig, ElementsOf<GenericConfig>>
+	childParams: { tagName: string; namespace?: { prefix: string; uri: string } }
+}): Promise<string | undefined> {
+	const { dialecteConfig, context, parentRef, childParams } = params
+	const { tagName, namespace } = childParams
+	if (!Object.hasOwn(dialecteConfig.definition, tagName)) return namespace?.uri
+	const parent = await getRecord({ context, ref: parentRef })
+	const definition =
+		parent === undefined
+			? undefined
+			: resolveDefinition({
+					dialecteConfig,
+					record: { tagName, parent: { id: parent.id, tagName: parent.tagName }, attributes: [] },
+				})
+	return childNamespaceOf({ dialecteConfig, tagName, namespace, definition })?.uri
 }

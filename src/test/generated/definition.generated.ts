@@ -904,7 +904,7 @@ export const DEFINITION = {
 			},
 		},
 		children: {
-			sequence: ['CC_1', 'CC_2', 'CC_3'],
+			sequence: ['CC_1', 'CC_2', 'CC_3', 'CC_4'],
 			details: {},
 		},
 		contentModel: {
@@ -926,6 +926,7 @@ export const DEFINITION = {
 					namespace: 'http://dialecte.dev/XML/DEV-EXT',
 					maxOccurs: 3,
 				},
+				{ kind: 'element', name: 'CC_4', maxOccurs: 1 },
 			],
 		},
 		constraints: [
@@ -1025,7 +1026,7 @@ export const DEFINITION = {
 		tag: 'CCC_1',
 		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
 		global: true,
-		parents: ['CC_1', 'CC_2', 'CC_3'],
+		parents: ['CC_1', 'CC_2', 'CC_3', 'CC_4'],
 		attributes: {
 			sequence: ['aCCC_1', 'bCCC_1', 'ext:cCCC_1'],
 			details: {
@@ -1280,6 +1281,46 @@ export const DEFINITION = {
 				],
 			},
 		],
+	},
+	CC_4: {
+		tag: 'CC_4',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['C'],
+		attributes: {
+			sequence: ['aCC_4', 'bCC_4', 'ext:cCC_4'],
+			details: {
+				aCC_4: { required: true },
+				bCC_4: {},
+				'ext:cCC_4': {
+					namespace: { prefix: 'ext', uri: 'http://dialecte.dev/XML/DEV-EXT' },
+				},
+			},
+		},
+		children: {
+			sequence: ['CCC_1'],
+			any: true,
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{
+					kind: 'any',
+					notNamespace: ['', 'http://dialecte.dev/XML/DEFAULT'],
+					processContents: 'lax',
+					maxOccurs: 1,
+				},
+				{ kind: 'element', name: 'CCC_1', minOccurs: 1, maxOccurs: 1 },
+				{
+					kind: 'any',
+					notNamespace: ['', 'http://dialecte.dev/XML/DEFAULT'],
+					processContents: 'lax',
+				},
+			],
+		},
 	},
 	D: {
 		tag: 'D',
@@ -1577,6 +1618,503 @@ export const DEFINITION = {
 			type: { builtin: 'QName' },
 		},
 	},
+	F: {
+		tag: 'F',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['Root'],
+		attributes: {
+			sequence: ['aF', 'bF'],
+			details: {
+				aF: { required: true },
+				bF: {},
+			},
+		},
+		children: {
+			sequence: ['FA_1', 'FB_1', 'FC_1', 'FD_1', 'FD_2', 'FE_1', 'FG_1', 'FI_1', 'FJ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FA_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FB_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FC_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FD_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FD_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FE_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FG_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FI_1', maxOccurs: 1 },
+				{ kind: 'element', name: 'FJ_1', maxOccurs: 1 },
+			],
+		},
+	},
+	FA_1: {
+		tag: 'FA_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFA_1', 'bFA_1'],
+			details: {
+				aFA_1: { required: true },
+				bFA_1: {},
+			},
+		},
+		children: {
+			sequence: ['FA_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FA_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FA_2: {
+		tag: 'FA_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FA_1', 'FA_2'],
+		attributes: {
+			sequence: ['aFA_1', 'aFA_2', 'bFA_1'],
+			details: {
+				aFA_1: { required: true },
+				aFA_2: {},
+				bFA_1: {},
+			},
+		},
+		children: {
+			sequence: ['FA_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FA_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FB_1: {
+		tag: 'FB_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFB_1'],
+			details: {
+				aFB_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FB_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FB_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FB_2: {
+		tag: 'FB_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FB_1', 'FB_2'],
+		attributes: {
+			sequence: ['aFB_2'],
+			details: {
+				aFB_2: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FB_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FB_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FC_1: {
+		tag: 'FC_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFC_1'],
+			details: {
+				aFC_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FC_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FC_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FC_2: {
+		tag: 'FC_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FC_1', 'FC_2'],
+		attributes: {
+			sequence: ['aFC_1', 'aFC_2'],
+			details: {
+				aFC_1: { required: true },
+				aFC_2: {},
+			},
+		},
+		children: {
+			sequence: ['FC_2', 'FZ_1', 'FZ_2'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FC_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_2', maxOccurs: 1 },
+			],
+		},
+	},
+	FD_1: {
+		tag: 'FD_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFD_1'],
+			details: {
+				aFD_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 }],
+		},
+	},
+	FD_2: {
+		tag: 'FD_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFD_1', 'aFD_2'],
+			details: {
+				aFD_1: { required: true },
+				aFD_2: {},
+			},
+		},
+		children: {
+			sequence: ['FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 }],
+		},
+	},
+	FE_1: {
+		tag: 'FE_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFE_1'],
+			details: {
+				aFE_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FE_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FE_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FE_2: {
+		tag: 'FE_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FE_1', 'FE_2'],
+		attributes: {
+			sequence: ['aFE_1', 'aFE_2'],
+			details: {
+				aFE_1: { required: true },
+				aFE_2: {},
+			},
+		},
+		children: {
+			sequence: ['FE_2', 'FZ_1'],
+			any: true,
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{
+					kind: 'any',
+					notNamespace: ['', 'http://dialecte.dev/XML/DEFAULT'],
+					processContents: 'lax',
+				},
+				{ kind: 'element', name: 'FE_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FG_1: {
+		tag: 'FG_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFG_1'],
+			details: {
+				aFG_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FG_2', 'FH_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FG_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FH_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FG_2: {
+		tag: 'FG_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FG_1', 'FG_2', 'FH_2'],
+		attributes: {
+			sequence: ['aFG_1', 'aFG_2'],
+			details: {
+				aFG_1: { required: true },
+				aFG_2: {},
+			},
+		},
+		children: {
+			sequence: ['FG_2', 'FH_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FG_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FH_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FH_2: {
+		tag: 'FH_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FG_1', 'FG_2', 'FH_2'],
+		attributes: {
+			sequence: ['aFG_1', 'aFH_2'],
+			details: {
+				aFG_1: { required: true },
+				aFH_2: {},
+			},
+		},
+		children: {
+			sequence: ['FG_2', 'FH_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FG_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FH_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FI_1: {
+		tag: 'FI_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFI_1'],
+			details: {
+				aFI_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FI_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FI_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FI_2: {
+		tag: 'FI_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FI_1', 'FI_2', 'FJ_1'],
+		attributes: {
+			sequence: ['aFI_1', 'aFI_2', 'aFJ_1'],
+			details: {
+				aFI_1: { required: true },
+				aFI_2: {},
+				aFJ_1: {},
+			},
+		},
+		children: {
+			sequence: ['FI_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FI_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FJ_1: {
+		tag: 'FJ_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['F'],
+		attributes: {
+			sequence: ['aFJ_1'],
+			details: {
+				aFJ_1: { required: true },
+			},
+		},
+		children: {
+			sequence: ['FI_2', 'FZ_1'],
+			details: {},
+		},
+		contentModel: {
+			kind: 'sequence',
+			minOccurs: 1,
+			maxOccurs: 1,
+			particles: [
+				{ kind: 'element', name: 'FI_2', maxOccurs: 1 },
+				{ kind: 'element', name: 'FZ_1', minOccurs: 1, maxOccurs: 1 },
+			],
+		},
+	},
+	FZ_1: {
+		tag: 'FZ_1',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: [
+			'FA_1',
+			'FA_2',
+			'FB_1',
+			'FB_2',
+			'FC_1',
+			'FC_2',
+			'FD_1',
+			'FD_2',
+			'FE_1',
+			'FE_2',
+			'FG_1',
+			'FG_2',
+			'FH_2',
+			'FI_1',
+			'FI_2',
+			'FJ_1',
+		],
+		attributes: {
+			sequence: ['aFZ_1', 'bFZ_1'],
+			details: {
+				aFZ_1: { required: true },
+				bFZ_1: {},
+			},
+		},
+		children: {
+			sequence: [],
+			details: {},
+		},
+	},
+	FZ_2: {
+		tag: 'FZ_2',
+		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
+		global: true,
+		parents: ['FC_2'],
+		attributes: {
+			sequence: ['aFZ_2'],
+			details: {
+				aFZ_2: { required: true },
+			},
+		},
+		children: {
+			sequence: [],
+			details: {},
+		},
+	},
 	Root: {
 		tag: 'Root',
 		namespace: { prefix: '', uri: 'http://dialecte.dev/XML/DEFAULT' },
@@ -1594,7 +2132,7 @@ export const DEFINITION = {
 			},
 		},
 		children: {
-			sequence: ['A', 'B', 'C', 'D', 'E'],
+			sequence: ['A', 'B', 'C', 'D', 'E', 'F'],
 			details: {},
 		},
 		contentModel: {
@@ -1607,6 +2145,7 @@ export const DEFINITION = {
 				{ kind: 'element', name: 'C', maxOccurs: 1 },
 				{ kind: 'element', name: 'D', maxOccurs: 1 },
 				{ kind: 'element', name: 'E', maxOccurs: 1 },
+				{ kind: 'element', name: 'F', maxOccurs: 1 },
 			],
 		},
 		constraints: [

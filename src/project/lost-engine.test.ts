@@ -127,8 +127,9 @@ function heardOn(params: { project: Project<AnyDialecteConfig> }): {
 	return heard
 }
 
+/** An empty root: the one `A` its root may hold is the one a case adds. */
 function sourceFile(): File {
-	return new File([`<Root ${XMLNS_DEFAULT_NAMESPACE}><A aA="1"/></Root>`], 'source.xml')
+	return new File([`<Root ${XMLNS_DEFAULT_NAMESPACE}/>`], 'source.xml')
 }
 
 async function openOn(params: { store: Store; name: string }): Promise<Project<AnyDialecteConfig>> {

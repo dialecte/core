@@ -278,6 +278,7 @@ function handleCloseTag(params: {
 			dialecteConfig,
 			hooks,
 			namespaceOf,
+			parentRecord: state.stack.at(-1),
 			record: rawRecord,
 		}),
 	)

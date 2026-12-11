@@ -37,20 +37,25 @@ function wideA(width: number): string {
 	`
 }
 
-/** Four `AAAA_1` leaves three levels under `A`, two under each `AAA_1` (`aaa1` and `aaa2`). */
+/**
+ * Four `AAAA_2` leaves three levels under `A`, two under each of `aaa1` (an `AAA_1`) and `aaa2` (an `AAA_2`), each
+ * beside the `AAAA_1` its parent requires.
+ */
 function deepA(params: { aaa1: 'v' | 'skip' } = { aaa1: 'v' }): string {
 	return /* xml */ `
 		<Root ${ns}>
 			<A ${customId}="a1" aA="v">
 				<AA_1 ${customId}="aa1" aAA_1="v">
 					<AAA_1 ${customId}="aaa1" aAAA_1="${params.aaa1}">
-						<AAAA_1 ${customId}="aaaa1" aAAAA_1="v" />
-						<AAAA_1 ${customId}="aaaa2" aAAAA_1="v" />
+						<AAAA_1 aAAAA_1="v" />
+						<AAAA_2 ${customId}="aaaa1" aAAAA_2="1" />
+						<AAAA_2 ${customId}="aaaa2" aAAAA_2="2" />
 					</AAA_1>
-					<AAA_1 ${customId}="aaa2" aAAA_1="v">
-						<AAAA_1 ${customId}="aaaa3" aAAAA_1="v" />
-						<AAAA_1 ${customId}="aaaa4" aAAAA_1="v" />
-					</AAA_1>
+					<AAA_2 ${customId}="aaa2" aAAA_2="v">
+						<AAAA_1 aAAAA_1="v" />
+						<AAAA_2 ${customId}="aaaa3" aAAAA_2="3" />
+						<AAAA_2 ${customId}="aaaa4" aAAAA_2="4" />
+					</AAA_2>
 				</AA_1>
 			</A>
 		</Root>
@@ -94,8 +99,8 @@ describe('findDescendants - store reads', () => {
 			{
 				sourceXml: deepA(),
 				ref: { tagName: 'A', id: 'a1' },
-				options: { collect: 'AAAA_1' },
-				expectedCounts: { AAAA_1: 4 },
+				options: { collect: 'AAAA_2' },
+				expectedCounts: { AAAA_2: 4 },
 				documentReads: 0,
 				recordReadsAtMost: 0,
 			},
@@ -111,8 +116,8 @@ describe('findDescendants - store reads', () => {
 		'omit with where on the path, 4 candidates → the walk honours it': {
 			sourceXml: deepA({ aaa1: 'skip' }),
 			ref: { tagName: 'A', id: 'a1' },
-			options: { collect: 'AAAA_1', omit: [{ AAA_1: { where: { aAAA_1: 'skip' } } }] },
-			expectedCounts: { AAAA_1: 2 },
+			options: { collect: 'AAAA_2', omit: [{ AAA_1: { where: { aAAA_1: 'skip' } } }] },
+			expectedCounts: { AAAA_2: 2 },
 			expectedIds: { present: ['aaaa3', 'aaaa4'], absent: ['aaaa1', 'aaaa2'] },
 			documentReads: 0,
 			recordReadsAtMost: 0,
@@ -146,11 +151,11 @@ describe('findDescendants - store reads', () => {
 		'path collect, 4 matches under a deep root → fetched level by level, no document read': {
 			sourceXml: deepA(),
 			ref: { tagName: 'A', id: 'a1' },
-			options: { collect: { AA_1: { AAAA_1: true } } },
-			expectedCounts: { AA_1: 1, AAAA_1: 4 },
+			options: { collect: { AA_1: { AAAA_2: true } } },
+			expectedCounts: { AA_1: 1, AAAA_2: 4 },
 			documentReads: 0,
-			// the root, aa1, aaa1, aaa2 and the 4 leaves
-			recordReadsAtMost: 8,
+			// the root, aa1, aaa1, aaa2, the AAAA_1 each of aaa1 and aaa2 requires, and the 4 leaves
+			recordReadsAtMost: 10,
 		},
 	}
 
@@ -230,11 +235,12 @@ describe('findDescendants - store reads', () => {
 				ref: { tagName: 'A', id: 'a1' },
 				options: { collect: 'AAA_1' },
 				stage: async (tx) => {
+					// aa2's one AAA_1 deleted, then one created in its place: aa2 holds one again
+					await tx.delete({ tagName: 'AAA_1', id: 'aaa2' })
 					await tx.addChild(
-						{ tagName: 'AA_1', id: 'aa1' },
+						{ tagName: 'AA_1', id: 'aa2' },
 						{ tagName: 'AAA_1', attributes: { aAAA_1: 'v' } },
 					)
-					await tx.delete({ tagName: 'AAA_1', id: 'aaa2' })
 				},
 				created: 1,
 				expectedCounts: { AAA_1: 300 },
@@ -245,17 +251,18 @@ describe('findDescendants - store reads', () => {
 			'staged create and delete, 4 candidates → created found, deleted gone': {
 				sourceXml: deepA(),
 				ref: { tagName: 'A', id: 'a1' },
-				options: { collect: 'AAAA_1' },
+				options: { collect: 'AAAA_2' },
 				stage: async (tx) => {
+					// aaa1's aaaa2 deleted, then one created under aaa1: it holds two AAAA_2 again
+					await tx.delete({ tagName: 'AAAA_2', id: 'aaaa2' })
 					await tx.addChild(
 						{ tagName: 'AAA_1', id: 'aaa1' },
-						{ tagName: 'AAAA_1', attributes: { aAAAA_1: 'v' } },
+						{ tagName: 'AAAA_2', attributes: { aAAAA_2: '5' } },
 					)
-					await tx.delete({ tagName: 'AAAA_1', id: 'aaaa4' })
 				},
 				created: 1,
-				expectedCounts: { AAAA_1: 4 },
-				expectedIds: { present: ['aaaa1', 'aaaa2', 'aaaa3'], absent: ['aaaa4'] },
+				expectedCounts: { AAAA_2: 4 },
+				expectedIds: { present: ['aaaa1', 'aaaa3', 'aaaa4'], absent: ['aaaa2'] },
 				documentReads: 0,
 				recordReadsAtMost: 0,
 			},
@@ -275,12 +282,12 @@ describe('findDescendants - store reads', () => {
 			'staged update makes an ancestor omitted, 4 candidates → the walk sees it': {
 				sourceXml: deepA(),
 				ref: { tagName: 'A', id: 'a1' },
-				options: { collect: 'AAAA_1', omit: [{ AAA_1: { where: { aAAA_1: 'skip' } } }] },
+				options: { collect: 'AAAA_2', omit: [{ AAA_1: { where: { aAAA_1: 'skip' } } }] },
 				stage: async (tx) => {
 					await tx.update({ tagName: 'AAA_1', id: 'aaa1' }, { attributes: { aAAA_1: 'skip' } })
 				},
 				created: 0,
-				expectedCounts: { AAAA_1: 2 },
+				expectedCounts: { AAAA_2: 2 },
 				expectedIds: { present: ['aaaa3', 'aaaa4'], absent: ['aaaa1', 'aaaa2'] },
 				documentReads: 0,
 				recordReadsAtMost: 0,

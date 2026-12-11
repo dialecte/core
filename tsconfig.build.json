@@ -27,6 +27,8 @@
 		"**/*.script.*.ts",
 		"**/*.fixtures.ts",
 		"**/*.fixtures.*.ts",
+		"**/*.copies.modules*.ts",
+		"**/*.test-modules.*.ts",
 		"src/test/**/*.worker.ts",
 		"**/__tests__/**",
 		"src/test/fixtures/scripts/**",

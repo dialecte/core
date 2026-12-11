@@ -37,6 +37,7 @@ const testCases: Record<string, TestCase> = {
 			CC_1: { min: 0, max: 1 },
 			CC_2: { min: 0, max: 1 },
 			CC_3: { min: 0, max: 3 },
+			CC_4: { min: 0, max: 1 },
 		},
 	},
 	'no content model, children from its variants -> optional, unbounded': {

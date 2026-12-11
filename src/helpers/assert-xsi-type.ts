@@ -68,8 +68,10 @@ export function assertXsiTypeChangeLeavesNothing(params: {
 		.filter((attribute) => attribute.value !== '' && !kept.has(attribute.name))
 		.map((attribute) => attribute.name)
 	const definition = resolveDefinition({ dialecteConfig, record })
-	const held = new Set(definition?.children.sequence ?? [])
-	const children = definition?.children.any
+	// an element the definition does not know has no type to leave content
+	if (definition === undefined) return
+	const held = new Set(definition.children.sequence)
+	const children = definition.children.any
 		? []
 		: [...new Set(record.children.map((child) => child.tagName))].filter(
 				(tagName) => !held.has(tagName),
