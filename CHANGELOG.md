@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-11
+
+### Added
+
+- `doc.extend(modules)` (`Document`): a view of the same document with extension modules added. The view's registry is the base's merged with the modules by the creation rule, bound by the Document's own core; a verb of an added module calling `query.<module>.<verb>` stays in the call's read scope (on a store with versioned reads). The Document it is called on is not changed. `MergeRegistry<A, B>` is the exported type of the merged registry.
+- A view made by `doc.extend` refuses a transaction (or prepare) while one runs on the Document it comes from, and the reverse: one guard per Document and its views.
+- `hashImportedFile` (IO hooks): with it set, core reads the file once before `beforeImport` and hands `createImportSession` a `contentHash`, the SHA-256 of the file's bytes as given (lowercase hex). The read is streamed, honours the import's abort and reports no progress of its own. Unset, the file is not read for it.
+- `beforeImportRecord` is handed `parsedAttributes`: the record's attributes as the file gave them, in the file's order, before standardizing or a hook filled any (namespace declarations and the custom-id attribute are none of them; an `xsi:type` value is canonical). Every record handed gets them, the root included.
+- `beforeImportRecord` may hand back a record: core stores it as given (not standardized again: keep its attributes canonical), in place of the one handed. A record handed back (or changed in place) that changes the handed record's `id`, `tagName`, `namespace`, `parent` or `children` fails the import (`IMPORT_FAILED`, `meta.reason` `session-replacement-changes-record`, `meta.field` the first changed); its text is checked as the file's is. Handing back nothing, or anything that is not an object, stores the record handed.
+- `ImportSessionParams` and `BeforeImportRecordParams`, the exported types of what `createImportSession` and `beforeImportRecord` are handed.
+- `Query.kind` and `Transaction.kind`: a public readonly `'query' | 'transaction'`, so code from any copy of core can tell them apart without `instanceof`. `prepared.query` is the transaction, so its kind is `'transaction'`.
+
+### Changed
+
+- **Breaking** for library copies: `STORAGE_KINDS_VERSION` is 23 (22 before): the hooks' shape changed, so a copy of the library at another version finds no storage kind (`PROJECT_STORAGE_NOT_REGISTERED`). The stored data is not affected. Migration: load one version of core per page.
+- **Breaking** for code that calls a session's `beforeImportRecord` itself: `parsedAttributes` is a required field of `BeforeImportRecordParams`, so a call passing `{ record, ancestry }` no longer type-checks. Migration: pass `parsedAttributes`, the record's attributes as the file gave them (or its attributes, where no file was read).
+- **Breaking** for sessions that return a value from `beforeImportRecord`: any object it returns is now taken as the record to store, and one that is no record of the handed id, tag name, namespace, parent and children fails the import (`IMPORT_FAILED`); its return type is `AnyRawRecord | void`, so an arrow written as an expression that returns something else (`=> seen.push(record)`, `=> map.set(key, record)`) no longer type-checks. Migration: return nothing or a record; write `=> void seen.push(record)` or a block body.
+- **Breaking** for library copies: `STORAGE_KINDS_VERSION` is 22 (0.21.1: 21): the shared shape gained `Query.kind`, so a copy of the library at another version finds no storage kind (`PROJECT_STORAGE_NOT_REGISTERED`). The stored data is not affected. Migration: load one version of core per page.
+
 ## [0.21.1] - 2026-12-10
 
 ### Fixed
