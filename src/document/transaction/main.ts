@@ -71,6 +71,9 @@ export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<
 	private _anyTx?: AnyTransaction<GenericConfig>
 	private stagingFinished = false
 
+	/** A transaction always reports 'transaction' (see Query.kind). */
+	override readonly kind = 'transaction' as const
+
 	constructor(
 		store: Store,
 		dialecteConfig: GenericConfig,

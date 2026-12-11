@@ -1434,7 +1434,7 @@
 				"find the enclosing element of a tag",
 				"build a path from the root"
 			],
-			"declaredAt": "src/document/query/main.ts:491",
+			"declaredAt": "src/document/query/main.ts:496",
 			"example": "const ancestors = await query.findAncestors(aa1)\n// [A, Root]"
 		},
 		{
@@ -1448,7 +1448,7 @@
 				"build paths for a list of elements",
 				"group elements by an ancestor"
 			],
-			"declaredAt": "src/document/query/main.ts:517",
+			"declaredAt": "src/document/query/main.ts:522",
 			"example": "const [ofAaa1, ofBbb1] = await query.findAncestorsOfEach([aaa1, bbb1], { order: 'top-down' })\n// [[Root, A, AA_1], [Root, B, BB_1]]"
 		},
 		{
@@ -1463,7 +1463,7 @@
 				"filter one tag's elements by attribute",
 				"look up many elements by a list of values in one call"
 			],
-			"declaredAt": "src/document/query/main.ts:732",
+			"declaredAt": "src/document/query/main.ts:737",
 			"example": "const records = await query.findByAttributes({\n  tagName: 'A',\n  attributes: { aA: 'val' },\n})"
 		},
 		{
@@ -1476,7 +1476,7 @@
 				"collect descendants of given tag names under an element",
 				"find nested elements at any depth below a scope"
 			],
-			"declaredAt": "src/document/query/main.ts:400",
+			"declaredAt": "src/document/query/main.ts:405",
 			"example": "// All descendants\nconst all = await query.findDescendants(a)\n// Specific collect\nconst { AA_1 } = await query.findDescendants(a, { collect: 'AA_1' })"
 		},
 		{
@@ -1486,7 +1486,7 @@
 			"signature": "<GenericElement extends ElementsOf<GenericConfig>, GenericCollect extends Collect<GenericConfig, GenericElement>>(refsOrRecords: ReadonlyArray<RefOrRecord<GenericConfig, GenericElement>>, options: FindDescendantsParams<GenericConfig, GenericElement, GenericCollect>) => Promise<FindDescendantsReturn<GenericConfig, GenericElement, GenericCollect>[]>",
 			"summary": "What `findDescendants` answers for each element given, in one walk: a record given used as given, the refs in one store read, then one read per level over every element's subtree at once.",
 			"intents": ["collect descendants under many scope elements at once"],
-			"declaredAt": "src/document/query/main.ts:460",
+			"declaredAt": "src/document/query/main.ts:465",
 			"example": "const [underA1, underB1] = await query.findDescendantsOfEach([a1, b1], { collect: 'AAA_1' })"
 		},
 		{
@@ -1501,7 +1501,7 @@
 				"read a namespaced attribute",
 				"read an attribute with its schema default"
 			],
-			"declaredAt": "src/document/query/main.ts:605",
+			"declaredAt": "src/document/query/main.ts:610",
 			"example": "const val = await query.getAttribute(a, { name: 'aA' })\nconst cA = await query.getAttribute(a, { name: 'cA', namespace: 'ext' })"
 		},
 		{
@@ -1516,7 +1516,7 @@
 				"destructure several attributes at once",
 				"read attributes of one namespace"
 			],
-			"declaredAt": "src/document/query/main.ts:655",
+			"declaredAt": "src/document/query/main.ts:660",
 			"example": "const { aA, 'ext:cA': cA } = await query.getAttributes(a)"
 		},
 		{
@@ -1526,7 +1526,7 @@
 			"signature": "<GenericElement extends ElementsOf<GenericConfig>, GenericChildElement extends ChildrenOf<GenericConfig, GenericElement>>(refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined, tagName: GenericChildElement) => Promise<TrackedRecord<GenericConfig, GenericChildElement> | undefined>",
 			"summary": "Get the first direct child of an element matching a given tag name; it looks one level down only. When the element has no direct child of the tag, it looks inside its transparent wrappers (the dialecte's `transparentElements`, in their own namespace only: a same-name element of another namespace is not one), one level only. A direct child wins over a wrapper's.",
 			"intents": ["get one direct child by tag name", "check whether a child exists"],
-			"declaredAt": "src/document/query/main.ts:285",
+			"declaredAt": "src/document/query/main.ts:290",
 			"example": "const aa1 = await query.getChild(a, 'AA_1')"
 		},
 		{
@@ -1536,7 +1536,7 @@
 			"signature": "<GenericElement extends ElementsOf<GenericConfig>, GenericChildElement extends ChildrenOf<GenericConfig, GenericElement>>(refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined, tagName: GenericChildElement) => Promise<TrackedRecord<GenericConfig, GenericChildElement>[]>",
 			"summary": "Get all direct children of an element matching a given tag name; it looks one level down only, no recursion. When the element has no direct child of the tag, it answers those inside its transparent wrappers (the dialecte's `transparentElements`, in their own namespace only: a same-name element of another namespace is not one), one level only. Direct children win over wrappers'.",
 			"intents": ["list direct children of one tag name", "iterate one level below an element"],
-			"declaredAt": "src/document/query/main.ts:313",
+			"declaredAt": "src/document/query/main.ts:318",
 			"example": "const children = await query.getChildren(a, 'AA_1')"
 		},
 		{
@@ -1549,7 +1549,7 @@
 				"read the children of many elements at once",
 				"the children of each of many parents"
 			],
-			"declaredAt": "src/document/query/main.ts:340",
+			"declaredAt": "src/document/query/main.ts:345",
 			"example": "const [ofA1, ofA2] = await query.getChildrenOfEach([a1, a2], { tagName: 'AA_1' })"
 		},
 		{
@@ -1563,7 +1563,7 @@
 				"list allowed attributes or enumeration values",
 				"know what an xsi:type lets an element hold"
 			],
-			"declaredAt": "src/document/query/main.ts:242",
+			"declaredAt": "src/document/query/main.ts:247",
 			"example": "const definition = await query.getDefinition(p)\ndefinition?.attributes.details.type?.type?.facets?.enumeration // as declared under p's parent"
 		},
 		{
@@ -1577,7 +1577,7 @@
 				"get document metadata",
 				"find which config a document uses"
 			],
-			"declaredAt": "src/document/query/main.ts:169",
+			"declaredAt": "src/document/query/main.ts:174",
 			"example": "const { name, extension } = await query.getDocumentInfo()"
 		},
 		{
@@ -1591,7 +1591,7 @@
 				"resolve a ref or parent/child relationship to its record",
 				"refresh a record"
 			],
-			"declaredAt": "src/document/query/main.ts:221",
+			"declaredAt": "src/document/query/main.ts:226",
 			"example": "const a = await query.getRecord({ tagName: 'A', id: knownId })"
 		},
 		{
@@ -1604,7 +1604,7 @@
 				"load several elements by ref at once",
 				"resolve a list of children or relationships in one batched read"
 			],
-			"declaredAt": "src/document/query/main.ts:261",
+			"declaredAt": "src/document/query/main.ts:266",
 			"example": "const [a1, a2] = await query.getRecords([ref1, ref2])"
 		},
 		{
@@ -1617,7 +1617,7 @@
 				"list every element of a tag in the whole document",
 				"scan all elements of one type regardless of position"
 			],
-			"declaredAt": "src/document/query/main.ts:364",
+			"declaredAt": "src/document/query/main.ts:369",
 			"example": "const records = await query.getRecordsByTagName('A')"
 		},
 		{
@@ -1627,7 +1627,7 @@
 			"signature": "() => Promise<TrackedRecord<GenericConfig, RootElementOf<GenericConfig>>>",
 			"summary": "Get the root element of the document.",
 			"intents": ["get the root element", "start a walk from the top of the document"],
-			"declaredAt": "src/document/query/main.ts:192",
+			"declaredAt": "src/document/query/main.ts:197",
 			"example": "const root = await query.getRoot()"
 		},
 		{
@@ -1641,7 +1641,7 @@
 				"read staged changes as XML or as a tree",
 				"show what a prepared transaction would produce"
 			],
-			"declaredAt": "src/document/query/main.ts:571",
+			"declaredAt": "src/document/query/main.ts:576",
 			"example": "const prepared = await doc.prepare(async (tx) => tx.addChild(parent, payload))\nconst { tree, xmlString } = await prepared.query.getSnapshot({ as: 'both' })"
 		},
 		{
@@ -1657,7 +1657,7 @@
 				"read a subtree to copy it with deepClone",
 				"load a lazy tree view one open level at a time"
 			],
-			"declaredAt": "src/document/query/main.ts:543",
+			"declaredAt": "src/document/query/main.ts:548",
 			"example": "const tree = await query.getTree(a)\nconst open = await query.getTree(root, { expanded: new Set([root.id, a.id]) }) // root and a opened"
 		},
 		{
@@ -2088,7 +2088,7 @@
 				"insert a child with attributes",
 				"build new content in a transaction"
 			],
-			"declaredAt": "src/document/transaction/main.ts:156",
+			"declaredAt": "src/document/transaction/main.ts:159",
 			"example": "const aRecord = await tx.addChild(root, {\n  tagName: 'A',\n  attributes: { name: 'aA1' },\n})"
 		},
 		{
@@ -2103,7 +2103,7 @@
 				"paste a tree read with getTree",
 				"map old ids to new ids"
 			],
-			"declaredAt": "src/document/transaction/main.ts:324",
+			"declaredAt": "src/document/transaction/main.ts:327",
 			"example": "const tree = await tx.getTree(aa1) // an AA_1 to copy\nconst { record, mappings } = await tx.deepClone(a, tree) // under an A"
 		},
 		{
@@ -2113,7 +2113,7 @@
 			"signature": "<GenericElement extends ElementsOf<GenericConfig>>(refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined) => Promise<RawRecord<GenericConfig, ParentsOf<GenericConfig, GenericElement>>>",
 			"summary": "Delete an element and its entire subtree.",
 			"intents": ["remove an element", "delete a subtree", "prune a child from its parent"],
-			"declaredAt": "src/document/transaction/main.ts:259",
+			"declaredAt": "src/document/transaction/main.ts:262",
 			"example": "const parentRecord = await tx.delete(aRecord)"
 		},
 		{
@@ -2127,7 +2127,7 @@
 				"make sure a singleton container exists before adding under it",
 				"add a child without duplicating it"
 			],
-			"declaredAt": "src/document/transaction/main.ts:199",
+			"declaredAt": "src/document/transaction/main.ts:202",
 			"example": "const a = await tx.ensureChild(root, {\n  tagName: 'A',\n  attributes: {},\n})"
 		},
 		{
@@ -2142,7 +2142,7 @@
 				"move a subtree under another parent",
 				"reorder an element among its siblings"
 			],
-			"declaredAt": "src/document/transaction/main.ts:290",
+			"declaredAt": "src/document/transaction/main.ts:293",
 			"example": "await tx.move(aa1, { parent: otherA })"
 		},
 		{
@@ -2200,7 +2200,7 @@
 				"rename an element through its name attribute",
 				"set an element's text value"
 			],
-			"declaredAt": "src/document/transaction/main.ts:232",
+			"declaredAt": "src/document/transaction/main.ts:235",
 			"example": "await tx.update(root, {\n  attributes: { name: 'aA1', desc: 'new element' },\n})"
 		}
 	]

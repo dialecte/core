@@ -80,6 +80,11 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	protected _perf: Perf
 	private _any?: AnyQuery<GenericConfig>
 	private _validate?: ValidateQuery<GenericConfig>
+	/**
+	 * Tells a query from a transaction. Typed wide because Transaction extends Query.
+	 * Code from any copy of core reads this field, never a class test (instanceof).
+	 */
+	readonly kind: 'query' | 'transaction' = 'query'
 
 	constructor(
 		store: Store,
