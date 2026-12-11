@@ -2,10 +2,11 @@ import type { Document } from './document'
 import type { ProgressReporter, DocumentProgress } from './progress/progress.types'
 import type { Query } from './query'
 import type { ReadScope } from './query/read-scope/read-scope.types'
+import type { Transaction } from './transaction'
 import type { TransactionReadCache } from './transaction-read-cache.types'
 import type { OperationsSummary } from './transaction/commit/summarize-operations.types'
 import type { ExtensionsRegistry, QueryExtensions } from './types.extensions'
-import type { ExtensionModules, MergedExtensions } from './types.extensions'
+import type { AllExtensions, ExtensionModules, MergedExtensions } from './types.extensions'
 import type { DialecteError } from '@/errors'
 import type { Perf } from '@/perf'
 import type { Store } from '@/store'
@@ -25,6 +26,33 @@ export type ExtendedDocument<
 	GenericConfig extends AnyDialecteConfig,
 	GenericModules extends ExtensionModules,
 > = Document<GenericConfig, MergedExtensions<GenericModules>>
+
+/**
+ * The query a verb of a local extension module receives: core's verbs, the groups of the dialecte and every module of
+ * `GenericModules`, all typed. A dialecte hydrates it like `ExtendedDocument`, e.g.
+ * `type ExtendedQuery<Custom> = Core.ExtendedQuery<Config, BaseModules & Custom>`.
+ *
+ * @intent type the first parameter of a verb that calls its sibling modules
+ */
+export type ExtendedQuery<
+	GenericConfig extends AnyDialecteConfig,
+	GenericModules extends ExtensionModules,
+> =
+	// `& ExtensionModules` keeps TypeScript 6 from overflowing on a dialecte's real modules: do not drop it
+	Query<GenericConfig> & QueryExtensions<MergedExtensions<GenericModules & ExtensionModules>>
+
+/**
+ * The transaction a verb of a local extension module receives: the query and transaction groups of every module of
+ * `GenericModules`, typed.
+ *
+ * @intent type the first parameter of a transaction verb that calls its sibling modules
+ */
+export type ExtendedTransaction<
+	GenericConfig extends AnyDialecteConfig,
+	GenericModules extends ExtensionModules,
+> =
+	// `& ExtensionModules` keeps TypeScript 6 from overflowing on a dialecte's real modules: do not drop it
+	Transaction<GenericConfig> & AllExtensions<MergedExtensions<GenericModules & ExtensionModules>>
 
 /** The holder of the transaction counter a Document shares with its views. */
 export type DocumentRuntime = { activeTransactions: number }

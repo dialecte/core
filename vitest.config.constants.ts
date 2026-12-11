@@ -165,6 +165,10 @@ export const BROWSER_ONLY_TEST_FILES: readonly TierOnlyTestFile[] = [
 /** The test files that read the package from disk, start node itself or assert what Node lacks: never in a browser. */
 export const NODE_ONLY_TEST_FILES: readonly TierOnlyTestFile[] = [
 	{
+		path: 'src/document/extend/extend.types.test.ts',
+		why: 'compiles the type-test fixtures with the TypeScript API and reads them from disk',
+	},
+	{
 		path: 'src/document/kind.test.ts',
 		why: 'evaluates the core sources a second time (resetModules and a dynamic import), which only node does',
 	},

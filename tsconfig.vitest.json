@@ -3,6 +3,7 @@
 	"include": [
 		"src/**/*.test.ts",
 		"src/**/*.worker.ts",
+		"src/document/extend/extend.types.test-modules.*.ts",
 		"src/store/sqlite/bench/*.ts",
 		"src/store/sqlite/served/hub/failover/*.ts",
 		"dist/**/__tests__/*",
