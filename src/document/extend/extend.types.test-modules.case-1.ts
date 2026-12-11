@@ -7,6 +7,7 @@ export async function probe(query: LocalQuery) {
 	const root = await query.getRoot()
 	expectTypeOf(root.id).toBeString()
 
+	// the bound group type erases the verb's tag literal, as the hydrated path does
 	const info = await query.info.of({ tagName: 'A', id: 'one' })
 	expectTypeOf(info).toEqualTypeOf<ElementInfo<string>>()
 	const deep = await query.info.nested.deep.of({ tagName: 'A', id: 'one' })

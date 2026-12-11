@@ -37,7 +37,9 @@ export type ExtendedDocument<
 export type ExtendedQuery<
 	GenericConfig extends AnyDialecteConfig,
 	GenericModules extends ExtensionModules,
-> = Query<GenericConfig> & QueryExtensions<MergedExtensions<GenericModules>>
+> =
+	// `& ExtensionModules` keeps TypeScript 6 from overflowing on a dialecte's real modules: do not drop it
+	Query<GenericConfig> & QueryExtensions<MergedExtensions<GenericModules & ExtensionModules>>
 
 /**
  * The transaction a verb of a local extension module receives: the query and transaction groups of every module of
@@ -48,7 +50,9 @@ export type ExtendedQuery<
 export type ExtendedTransaction<
 	GenericConfig extends AnyDialecteConfig,
 	GenericModules extends ExtensionModules,
-> = Transaction<GenericConfig> & AllExtensions<MergedExtensions<GenericModules>>
+> =
+	// `& ExtensionModules` keeps TypeScript 6 from overflowing on a dialecte's real modules: do not drop it
+	Transaction<GenericConfig> & AllExtensions<MergedExtensions<GenericModules & ExtensionModules>>
 
 /** The holder of the transaction counter a Document shares with its views. */
 export type DocumentRuntime = { activeTransactions: number }
