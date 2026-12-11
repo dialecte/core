@@ -8,6 +8,8 @@ export type { ProgressReporter, DocumentProgress } from './progress'
 
 export type {
 	ExtendedDocument,
+	ExtendedQuery,
+	ExtendedTransaction,
 	Context,
 	QueryContext,
 	CachedContext,
