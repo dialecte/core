@@ -1,4 +1,4 @@
-import type { AnyRawRecord } from './records'
+import type { AnyAttribute, AnyRawRecord } from './records'
 import type { Diagnostic } from '@/diagnostics'
 import type { ImportStepReport } from '@/store/store.types'
 
@@ -83,13 +83,37 @@ export type ImportSession<GenericDiagnostic extends Diagnostic = Diagnostic> = {
 	 * applied). The record is finalized so this hook can index it or collect
 	 * reference resolutions without re-implementing standardization. `ancestry`
 	 * are the still-open parent records (not yet closed, hence not yet standardized).
+	 *
+	 * It may hand back a record: core stores it in place of the one it handed. Handing back nothing stores the
+	 * record handed. The record stored keeps the handed record's `id`, `tagName`, `namespace`, `parent` and
+	 * `children`, whether handed back or changed in place; one that changes any of them fails the import
+	 * (`IMPORT_FAILED`, nothing of the file kept). It is stored as given, not standardized again: keep its attributes
+	 * canonical. Its text is checked as the file's is (`PARSE_ERROR` on a character XML does not allow).
 	 */
-	beforeImportRecord?: (params: { record: AnyRawRecord; ancestry: readonly AnyRawRecord[] }) => void
+	beforeImportRecord?: (params: BeforeImportRecordParams) => AnyRawRecord | void
 	/**
 	 * Called once after all records are stored: the writes to apply and the diagnostics of this file. Its context
 	 * reports its steps and carries the abort; a hook that takes no argument works as before.
 	 */
 	afterImport?: (context: AfterImportContext) => Promise<AfterImportResult<GenericDiagnostic>>
+}
+
+/** What `beforeImportRecord` is handed for one record. */
+export type BeforeImportRecordParams = {
+	/** The record as standardized: canonical attributes, and what standardizing and `afterStandardizedRecord` filled */
+	record: AnyRawRecord
+	/**
+	 * The still-open parent records, outermost first (not yet closed, hence not yet standardized). Read them only:
+	 * a change to one is not checked, and its children already name its id.
+	 */
+	ancestry: readonly AnyRawRecord[]
+	/**
+	 * The record's attributes as the file gave them, in its order, before standardizing: the values the file gave,
+	 * beside those standardizing or a hook filled. Read as the record's: namespace declarations (`xmlns`, `xmlns:*`) are
+	 * none of them, nor the custom-id attribute when the import reads ids from the file, and an `xsi:type` value is
+	 * written canonical (its prefix resolved). Handed for every record the session is handed, whether or not it changes it.
+	 */
+	parsedAttributes: readonly AnyAttribute[]
 }
 
 /**
@@ -102,6 +126,23 @@ export type IOHooks = {
 	 * e.g. transforming a legacy schema to the canonical form expected by this config.
 	 */
 	beforeImport?: (xml: string) => string
+	/**
+	 * When set, core reads the file's bytes once before the parse and hands their SHA-256 to `createImportSession`
+	 * as `contentHash`: the bytes as given, before `beforeImport`. The read honours the import's abort and reports no
+	 * progress of its own. Unset, the file is read once and no hash is taken.
+	 */
+	hashImportedFile?: boolean
 	/** Called once per file imported; the session it returns lives for that file only. */
-	createImportSession?: (params: { documentId: string; configKey: string }) => ImportSession
+	createImportSession?: (params: ImportSessionParams) => ImportSession
+}
+
+/** What core tells the import session of one file when it creates it. */
+export type ImportSessionParams = {
+	documentId: string
+	configKey: string
+	/**
+	 * The SHA-256 of the file's bytes as given (before `beforeImport`), as 64 lowercase hex digits; present only when
+	 * the dialecte sets `IOHooks.hashImportedFile`.
+	 */
+	contentHash?: string
 }

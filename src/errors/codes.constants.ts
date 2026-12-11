@@ -424,8 +424,8 @@ export const ERROR_CATALOG = {
 		code: 'D5004',
 		message: 'Failed to import the file',
 		explanation: {
-			when: 'Importing a file failed after it was parsed (a hook threw, the store refused the records); nothing of the file remains.',
-			fix: 'Read `cause` and `detail`; an import hook must not read the store or throw on data it can report as a diagnostic.',
+			when: 'Importing a file failed after it was parsed (a hook threw, the store refused the records), or while it was parsed, when the import session changed what core keeps of a record (`meta.reason` `session-replacement-changes-record`, `meta.field` the id, tag name, namespace, parent or children); nothing of the file remains.',
+			fix: 'Read `cause` and `detail`; an import hook must not read the store or throw on data it can report as a diagnostic; a record `beforeImportRecord` hands back, or changes in place, keeps the id, tag name, namespace, parent and children of the one handed.',
 			docs: `${CORE_DOCS_URL}/api/project#import`,
 		},
 	},

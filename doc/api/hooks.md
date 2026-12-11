@@ -243,10 +243,11 @@ beforeCommit           (once, every staged operation)
 For `project.import` (see [IO hooks](/io/hooks)) — standardization runs **before** `beforeImportRecord`, so that hook receives the finalized, canonical record:
 
 ```
+[file hashed]           (once, with hashImportedFile - the bytes as given)
 beforeImport            (once, whole XML string)
-createImportSession     (once per file)
+createImportSession     (once per file - told contentHash with hashImportedFile)
 afterStandardizedRecord (per record, as each element closes)
-beforeImportRecord      (per record, document order - the session's)
+beforeImportRecord      (per record, document order - the session's; handed parsedAttributes, may hand back the record to store)
 [records stored]
 afterImport             (once - the session's; its diagnostics come back with the document)
 ```

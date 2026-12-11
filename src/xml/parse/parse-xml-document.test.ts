@@ -676,7 +676,7 @@ describe('parseXmlFile', () => {
 				createImportSession: ({ documentId }: { documentId: string }): ImportSession => {
 					seen[documentId] = []
 					return {
-						beforeImportRecord: ({ record }) => seen[documentId]!.push(record.tagName),
+						beforeImportRecord: ({ record }) => void seen[documentId]!.push(record.tagName),
 					}
 				},
 			}

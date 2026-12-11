@@ -12,6 +12,7 @@ import { notXmlCharacterOf } from '@/utils/xml-characters'
 import { readXmlTextRun } from '@/utils/xml-whitespace'
 import { withCanonicalXsiType } from '@/utils/xsi-type'
 
+import type { RecordIdentity } from './parse-xml-document.types'
 import type { PendingChildrenOfParse } from './pending-children.types'
 import type { ParserInstance, ParserState } from './types'
 import type { Perf } from '@/perf'
@@ -273,7 +274,7 @@ function handleCloseTag(params: {
 	// Runs BEFORE beforeImportRecord so that hook receives the finalized record
 	// (canonical attributes + any hook-enforced uuid already present), letting
 	// it index / resolve references without re-implementing standardization.
-	const currentRecord = perf.time('import::standardize', () =>
+	const standardizedRecord = perf.time('import::standardize', () =>
 		standardizeRecord({
 			dialecteConfig,
 			hooks,
@@ -284,12 +285,27 @@ function handleCloseTag(params: {
 	)
 
 	const beforeImportRecord = importSession?.beforeImportRecord
-	if (beforeImportRecord && (!sessionTags || sessionTags.has(currentRecord.tagName))) {
-		perf.time('import::hooks.record', () =>
-			beforeImportRecord({ record: currentRecord, ancestry: state.stack }),
-		)
-	}
+	// what core keeps of the record, taken before the session may change it in place
+	const kept =
+		beforeImportRecord && (!sessionTags || sessionTags.has(standardizedRecord.tagName))
+			? identityOf({ record: standardizedRecord })
+			: undefined
+	const handedBack =
+		beforeImportRecord && kept
+			? perf.time('import::hooks.record', () =>
+					beforeImportRecord({
+						record: standardizedRecord,
+						ancestry: state.stack,
+						parsedAttributes: rawRecord.attributes,
+					}),
+				)
+			: undefined
+	// a record handed back is an object; anything else stores the record handed
+	const currentRecord =
+		typeof handedBack === 'object' && handedBack !== null ? handedBack : standardizedRecord
+	// its characters first, the more precise refusal; then what core kept of it
 	assertParsedXmlCharacters({ record: currentRecord })
+	if (kept) assertIdentityKept({ kept, record: currentRecord })
 
 	const parent = state.stack[state.stack.length - 1]
 	if (parent) {
@@ -305,6 +321,70 @@ function handleCloseTag(params: {
 	}
 
 	state.recordsBatch.push(currentRecord)
+}
+
+/** A copy of what core keeps of `record`, untouched by a session changing the record in place. */
+function identityOf(params: { record: AnyRawRecord }): RecordIdentity {
+	const { record } = params
+	return {
+		id: record.id,
+		tagName: record.tagName,
+		namespace: { uri: record.namespace.uri, prefix: record.namespace.prefix },
+		parent: record.parent && { id: record.parent.id, tagName: record.parent.tagName },
+		children: record.children.map((child) => ({ id: child.id, tagName: child.tagName })),
+	}
+}
+
+/**
+ * The record to store keeps what core kept of the one the session was handed (`kept`): its id, tag name, namespace,
+ * parent and children, whether handed back or changed in place; one changing any of them fails the import.
+ * @param kept What core kept of the record before the session was called
+ * @param record The record to store
+ */
+function assertIdentityKept(params: { kept: RecordIdentity; record: AnyRawRecord }): void {
+	const { kept, record } = params
+	const changed = changedIdentityField({ handed: kept, replacement: record })
+	if (!changed) return
+	throwDialecteError('IMPORT_FAILED', {
+		detail: `The import session changed <${kept.tagName}> ${kept.id}: another ${changed}. A record handed back, or changed in place, keeps the id, tag name, namespace, parent and children of the one handed`,
+		meta: { reason: 'session-replacement-changes-record', field: changed },
+	})
+}
+
+/** The first of id, tag name, namespace, parent and children that `replacement` changes from `handed`; none when it keeps them all. */
+function changedIdentityField(params: {
+	handed: RecordIdentity
+	replacement: AnyRawRecord
+}): 'id' | 'tagName' | 'namespace' | 'parent' | 'children' | undefined {
+	const { handed, replacement } = params
+	if (replacement.id !== handed.id) return 'id'
+	if (replacement.tagName !== handed.tagName) return 'tagName'
+	if (
+		replacement.namespace?.uri !== handed.namespace?.uri ||
+		replacement.namespace?.prefix !== handed.namespace?.prefix
+	)
+		return 'namespace'
+	if (
+		replacement.parent?.id !== handed.parent?.id ||
+		replacement.parent?.tagName !== handed.parent?.tagName
+	)
+		return 'parent'
+	if (!sameChildren({ handed: handed.children, replacement: replacement.children }))
+		return 'children'
+	return undefined
+}
+
+/** Whether two lists of child references name the same children, in the same order. */
+function sameChildren(params: {
+	handed: AnyRawRecord['children']
+	replacement: AnyRawRecord['children'] | undefined
+}): boolean {
+	const { handed, replacement } = params
+	if (!replacement || replacement.length !== handed.length) return false
+	return handed.every(
+		(child, index) =>
+			child.id === replacement[index]?.id && child.tagName === replacement[index]?.tagName,
+	)
 }
 
 /**

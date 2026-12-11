@@ -13,12 +13,15 @@ IO hooks run outside the transaction store. Do not call `getRecord` or any store
 ```ts
 type IOHooks = {
 	beforeImport?: (xml: string) => string
-	createImportSession?: (params: { documentId: string; configKey: string }) => ImportSession
+	hashImportedFile?: boolean // the session is told the SHA-256 of the file's bytes
+	createImportSession?: (params: ImportSessionParams) => ImportSession
 }
+
+type ImportSessionParams = { documentId: string; configKey: string; contentHash?: string }
 
 type ImportSession<GenericDiagnostic extends Diagnostic = Diagnostic> = {
 	recordTagNames?: readonly string[] // the records beforeImportRecord is handed; absent = all
-	beforeImportRecord?: (params: { record: AnyRawRecord; ancestry: readonly AnyRawRecord[] }) => void
+	beforeImportRecord?: (params: BeforeImportRecordParams) => AnyRawRecord | void
 	afterImport?: (context: AfterImportContext) => Promise<AfterImportResult<GenericDiagnostic>>
 }
 ```
@@ -60,8 +63,14 @@ const hooks: IOHooks = {
 Fires **once per file**, after `beforeImport` and before the SAX parser starts, with the id the document was registered under and the key of its config. The `ImportSession` it returns holds the two per-file hooks and whatever state they share; core drops it after `afterImport`. Two files imported one after the other never see each other's state, and nothing has to be reset by hand.
 
 ```ts
-createImportSession?: (params: { documentId: string; configKey: string }) => ImportSession
+createImportSession?: (params: { documentId: string; configKey: string; contentHash?: string }) => ImportSession
 ```
+
+### `hashImportedFile` - the file's content hash
+
+With `hashImportedFile: true` among the hooks, core reads the file once before `beforeImport` and hands the session `contentHash`: the SHA-256 of the file's bytes as given (lowercase hex), a byte order mark included, before `beforeImport` rewrites anything. Two files with the same bytes get the same hash whatever their names; one byte more gives another. Absent, the file is not read for it and `contentHash` is absent. The read is streamed and honours the import's abort (`IMPORT_ABORTED`, no session made); it reports no progress of its own.
+
+A session uses it to derive what must be the same each time the same file is imported, such as ids.
 
 A dialecte writes the session as a factory and hands it to the `Project` with its record hooks:
 
@@ -100,10 +109,28 @@ The record is passed **after standardization** (canonical attribute order + defa
 beforeImportRecord?: (params: {
   record: AnyRawRecord
   ancestry: readonly AnyRawRecord[]
-}) => void
+  parsedAttributes: readonly AnyAttribute[]
+}) => AnyRawRecord | void
 ```
 
-`ancestry` is top-down: `[root, ..., parent]` (still-open parents, not yet standardized). No return value — keep what you need in the session.
+`ancestry` is top-down: `[root, ..., parent]` (still-open parents, not yet standardized): read them, never change them (their children already name their ids). Keep what you need in the session.
+
+`parsedAttributes` are the record's attributes as the file gave them, in the file's order, before standardizing: the values the file gave, beside those standardizing or a hook filled. Every record handed gets them, the root included. They are read as the record's attributes: namespace declarations (`xmlns`, `xmlns:*`) are none of them, nor the custom-id attribute when the import reads ids from the file, and an `xsi:type` value is written canonical (its prefix resolved).
+
+### Handing back a record
+
+`beforeImportRecord` may return a record: core stores it in place of the one it handed. Returning nothing (or anything that is not an object) stores the record handed. Any record handed may be replaced, the root included.
+
+The record stored keeps the handed record's `id`, `tagName`, `namespace`, `parent` and `children`, whether handed back or changed in place. One that changes any of them fails the import: `IMPORT_FAILED`, `meta: { reason: 'session-replacement-changes-record', field }`, and nothing of the file is kept. Its text is checked as the file's is (`PARSE_ERROR` on a character XML does not allow). It is stored as given, not standardized again: keep its attributes in the canonical order and form.
+
+```ts
+beforeImportRecord: ({ record }) => {
+	if (record.tagName !== 'B') return
+	return { ...record, attributes: [...record.attributes, { name: 'bB', value: 'derived' }] }
+},
+```
+
+An arrow written as an expression returns what the expression gives: write `({ record }) => void seen.push(record)` or a block body, not `=> seen.push(record)`.
 
 A session that needs only some records names their tags: with `recordTagNames`, `beforeImportRecord` is handed the records of those tags only; the others pass it by and no ancestry is handed for them. Absent, every record is handed.
 
@@ -241,11 +268,12 @@ A consumer that holds a `Diagnostic[]` of unknown origin narrows it to the codes
 ## Firing order
 
 ```
+[file hashed]           (once, with hashImportedFile - the bytes as given)
 beforeImport            (once - whole XML string)
-createImportSession     (once - { documentId, configKey })
+createImportSession     (once - { documentId, configKey, contentHash? })
 [SAX parse begins]
 afterStandardizedRecord (per record - standardization runs first)
-beforeImportRecord      (per record, document order - receives the standardized record)
+beforeImportRecord      (per record, document order - receives the standardized record and its parsedAttributes; may hand back the record to store)
 [records stored]
 afterImport             (once - { report, signal }; its steps reported, writes checked then applied, diagnostics returned)
 ```

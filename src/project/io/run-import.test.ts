@@ -320,7 +320,7 @@ describe('runImport - what it hands back', () => {
 				const seen: AnyRawRecord[] = []
 				return {
 					recordTagNames: ['A'],
-					beforeImportRecord: ({ record }) => seen.push(record),
+					beforeImportRecord: ({ record }) => void seen.push(record),
 					afterImport: async () => ({ deletes: seen.map((record) => record.id) }),
 				}
 			},
@@ -373,7 +373,7 @@ describe('runImport - the progress it tells, phase by phase', () => {
 						const seen: string[] = []
 						return {
 							recordTagNames: ['A'],
-							beforeImportRecord: ({ record }) => seen.push(record.id),
+							beforeImportRecord: ({ record }) => void seen.push(record.id),
 							afterImport: async ({ report }) => {
 								report({ step: 'links', done: 1, total: 2 })
 								report({ step: 'links', done: 2, total: 2 })

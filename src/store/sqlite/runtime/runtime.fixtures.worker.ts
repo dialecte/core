@@ -453,7 +453,7 @@ const runtimeFixtureDialecte = defineDialecte({
 						}
 						if (marker?.kind === 'after-pause') afterPauseMs = marker.ms
 						if (marker?.kind === 'after-yield-pause') afterYieldPauseMs = marker.ms
-						session.beforeImportRecord?.(recordParams)
+						return session.beforeImportRecord?.(recordParams)
 					},
 					afterImport: async function pauseAfterImport(context) {
 						if (afterPauseMs > 0) tellFixtureChannel({ type: 'reached', marker: 'after-pause' })
