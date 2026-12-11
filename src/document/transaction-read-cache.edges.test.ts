@@ -4,6 +4,9 @@ import { callsSince, openCountedProject } from './transaction-read-cache.fixture
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { Transaction } from '@/document'
+import { TEST_DIALECTE_CONFIG } from '@/test'
+
 import type { StoreCalls } from './transaction-read-cache.fixtures.types'
 
 // The edges of the read cache: a tag holding no record, and a document large enough to read tags whole later. The
@@ -60,5 +63,55 @@ describe('transaction read cache - edges', () => {
 			],
 			total: { getByAttributes: 499, getByTagNameInDocument: 1, count: 1 },
 		})
+	})
+})
+
+// A transaction made from one object follows the readEpoch it was given and carries no hidden property.
+describe('transaction read cache - the epoch a transaction is made with', () => {
+	const projects: Array<{ destroy: () => Promise<void> }> = []
+	afterEach(async () => {
+		await Promise.all(projects.map((project) => project.destroy()))
+		projects.length = 0
+	})
+
+	it('a transaction of a Document → no own Symbol-keyed property', async () => {
+		const { project, document } = await openCountedProject({ sourceXml: tenLeavesXml })
+		projects.push(project)
+		const symbols = await document.transaction(async function symbolsOf(tx) {
+			return Object.getOwnPropertySymbols(tx)
+		})
+		expect(symbols).toEqual([])
+	})
+
+	it('a prepared transaction of a Document → its query holds no own Symbol-keyed property', async () => {
+		const { project, document } = await openCountedProject({ sourceXml: tenLeavesXml })
+		projects.push(project)
+		const prepared = await document.prepare(async function stageNothing() {})
+		const symbols = Object.getOwnPropertySymbols(prepared.query)
+		prepared.discard()
+		expect(symbols).toEqual([])
+	})
+
+	it('a transaction made with a readEpoch that moves after its first read → its next read asks the store again', async () => {
+		const { project, document, store, calls } = await openCountedProject({
+			sourceXml: tenLeavesXml,
+		})
+		projects.push(project)
+		let epoch = 0
+		const tx = new Transaction({
+			store,
+			dialecteConfig: TEST_DIALECTE_CONFIG,
+			documentId: document.documentId,
+			documentActivity: document.state,
+			readEpoch: function currentEpoch() {
+				return epoch
+			},
+		})
+		await tx.getRecordsByTagName('BBBB_2')
+		epoch += 1
+		const before = { ...calls }
+		await tx.getRecordsByTagName('BBBB_2')
+		const asked = callsSince({ calls, before })
+		expect(asked.getByAttributes + asked.getByTagNameInDocument).toBeGreaterThan(0)
 	})
 })

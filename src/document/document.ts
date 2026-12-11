@@ -3,7 +3,6 @@ import { mergeRegistry } from './extend/merge-registry'
 import { Query } from './query'
 import { attachReadScopeWiring } from './query/read-scope/run-in-read-scope'
 import { Transaction } from './transaction'
-import { wireReadEpoch } from './transaction-read-cache'
 import { summarizeOperations } from './transaction/commit/summarize-operations'
 
 import { createDialecteError, throwDialecteError, toDialecteError } from '@/errors'
@@ -35,7 +34,7 @@ import type { AnyDialecteConfig, DialecteHooks, HookReports } from '@/types'
  * Transaction mutates this state directly (no separate transaction state).
  *
  * Subclass in a dialecte to override createQuery() / createTransaction()
- * and return domain-specific subclasses (e.g. SclQuery, SclTransaction).
+ * and return domain-specific subclasses.
  */
 export class Document<
 	GenericConfig extends AnyDialecteConfig,
@@ -220,29 +219,23 @@ export class Document<
 		return query
 	}
 
-	/** A transaction of this document, following its read epoch (a told change empties the transaction's read cache). */
-	private makeTransaction(): Transaction<GenericConfig> {
-		const transaction = this.createTransaction()
-		wireReadEpoch({ transaction, readEpoch: this.readScopeWiring.epochOf })
-		return transaction
-	}
-
 	//== Transaction scope
 
 	/**
-	 * Override in dialecte subclass to return a domain-specific Transaction.
-	 * e.g. SclDocument overrides this to return new SclTransaction(...)
+	 * Override in dialecte subclass to return a domain-specific Transaction. The override receives the document's
+	 * read epoch and passes it on to the Transaction it builds, so the transaction follows it.
 	 */
-	protected createTransaction(): Transaction<GenericConfig> {
-		return new Transaction(
-			this.store,
-			this.config,
-			this.documentId,
-			this.state,
-			this.hooks,
-			this.perf,
-			this.signalStateChange,
-		)
+	protected createTransaction(params: { readEpoch: () => number }): Transaction<GenericConfig> {
+		return new Transaction({
+			store: this.store,
+			dialecteConfig: this.config,
+			documentId: this.documentId,
+			documentActivity: this.state,
+			hooks: this.hooks,
+			perf: this.perf,
+			signalStateChange: this.signalStateChange,
+			readEpoch: params.readEpoch,
+		})
 	}
 
 	/**
@@ -276,7 +269,9 @@ export class Document<
 			this.state.error = null
 			this.signalStateChange(false)
 
-			const transaction = this.withAllExtensions(this.makeTransaction())
+			const transaction = this.withAllExtensions(
+				this.createTransaction({ readEpoch: this.readScopeWiring.epochOf }),
+			)
 			tx = transaction
 			const result = await fn(transaction)
 
@@ -371,7 +366,7 @@ export class Document<
 		this.state.loading = true
 		this.state.error = null
 
-		const tx = this.makeTransaction()
+		const tx = this.createTransaction({ readEpoch: this.readScopeWiring.epochOf })
 		let reports: HookReports
 
 		try {
