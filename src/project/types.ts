@@ -70,6 +70,12 @@ export type DocumentEntry = DocumentState & {
 	canRedo: boolean
 }
 
+export type HistoryReadState = {
+	issued: number
+	applied: number
+	version?: StoreVersion
+}
+
 /**
  * ProjectState - top-level observable state for a Project.
  * In Vue: reactive(project.state) makes all fields trigger re-renders.

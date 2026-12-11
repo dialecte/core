@@ -869,7 +869,7 @@ describe('a resync told to the channel’s listeners', () => {
 		await commit({ store: elsewhere, documentId, creates: [makeRecord({ id: 'r-elsewhere' })] })
 		await elsewhere.close()
 		// the history read slow: a notice posted before it would show the history of before
-		const readHistory = store.getHistoryStatus.bind(store)
+		const readHistory = store.getHistoryStatus!.bind(store)
 		store.getHistoryStatus = async function slowHistory(id) {
 			await new Promise(function slowly(resolve) {
 				setTimeout(resolve, 100)
@@ -887,7 +887,8 @@ describe('a resync told to the channel’s listeners', () => {
 		}
 		tell({ type: 'resync' })
 		await vi.waitFor(function told() {
-			expect(seen).toEqual([true])
+			expect(seen).toContain(true)
 		})
+		expect(seen).not.toContain(false)
 	})
 })

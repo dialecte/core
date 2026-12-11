@@ -178,6 +178,21 @@ onScopeDispose(unsubscribe)
 - The subscriber registry lives on the owning `Project` (keyed by `documentId`),
   so every `Document` for the same file shares one set and `Project.undo`/`redo`
   reach it.
+- For a commit received from another Project instance, subscribers are notified
+  immediately with a non-terminal frame; history flags may still hold their
+  previous values. The terminal notification follows the history-status refresh.
+  If the refresh succeeds, a subscriber can read the updated `canUndo` and
+  `canRedo` flags from `project.state.documents` without polling. If the history
+  read fails, Core reports the failure and still sends the terminal notification;
+  the flags retain their last-known values. During resync, each document's
+  subscribers are notified when its own history read settles, including when it
+  fails; another document's read does not delay that notification.
+- The terminal notification is always sent once for a foreign commit, even if
+  its history answer is outdated and dropped or has the same version as the
+  applied answer. An equal version is applied without changing the flags.
+- History answers with a version from the same engine are applied by count.
+  A resync discards in-flight answers started before it. Answers without
+  comparable versions use request order as a best-effort fallback.
 
 ### DocumentEntry (Project-level)
 

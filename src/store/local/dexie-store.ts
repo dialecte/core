@@ -797,21 +797,29 @@ export class DexieStore implements Store {
 		})
 	}
 
-	async getHistoryStatus(documentId: string): Promise<{ canUndo: boolean; canRedo: boolean }> {
-		return this.operation(() =>
-			// the head and the next entry read in one transaction: never a head of one moment beside an entry of another
-			this.read({
+	async getHistoryStatus(documentId: string): Promise<{
+		canUndo: boolean
+		canRedo: boolean
+		version: StoreVersion
+	}> {
+		return this.operation(async () => {
+			const read = await this.read({
 				tables: [TABLE_META, TABLE_CHANGELOG],
-				run: async function statusInTransaction(tx) {
-					const head = await getHead({ meta: tx.table<ChangeLogMeta>(TABLE_META), documentId })
-					const next = await tx
-						.table<ChangeLogEntry>(TABLE_CHANGELOG)
-						.where({ documentId, sequenceNumber: head + 1 })
-						.first()
-					return { canUndo: head > 0, canRedo: next !== undefined }
+				run: async function statusAndVersion(tx) {
+					const engine = await tx.table<EngineMetaRow>(TABLE_META).get(ENGINE_META_KEY)
+					if (!engine) return undefined
+					return historyStatusVersionedIn({ tx, documentId, engineId: engine.engineId })
 				},
-			}),
-		)
+			})
+			if (read) return read
+			return this.inTransaction({
+				tables: [TABLE_META, TABLE_CHANGELOG],
+				run: async function statusAndDrawEngine(tx) {
+					const engineId = await engineIdIn({ meta: tx.table(TABLE_META) })
+					return historyStatusVersionedIn({ tx, documentId, engineId })
+				},
+			})
+		})
 	}
 
 	async getChangeLog(documentId: string): Promise<ChangeLogEntry[]> {
@@ -1713,6 +1721,34 @@ export class DexieStore implements Store {
 		if (!this.db.tables.some((table) => table.name === tableName)) return undefined
 		return this.db.table<AnyRawRecord>(tableName)
 	}
+}
+
+async function historyStatusIn(params: {
+	tx: Transaction
+	documentId: string
+}): Promise<{ canUndo: boolean; canRedo: boolean }> {
+	const { tx, documentId } = params
+	const head = await getHead({ meta: tx.table<ChangeLogMeta>(TABLE_META), documentId })
+	const next = await tx
+		.table<ChangeLogEntry>(TABLE_CHANGELOG)
+		.where({ documentId, sequenceNumber: head + 1 })
+		.first()
+	return { canUndo: head > 0, canRedo: next !== undefined }
+}
+
+async function historyStatusVersionedIn(params: {
+	tx: Transaction
+	documentId: string
+	engineId: string
+}): Promise<{
+	canUndo: boolean
+	canRedo: boolean
+	version: StoreVersion
+}> {
+	const { tx, documentId, engineId } = params
+	const value = await historyStatusIn({ tx, documentId })
+	const row = await tx.table<ChangeLogMeta>(TABLE_META).get(versionKey(documentId))
+	return { ...value, version: { engineId, count: row?.value ?? 0 } }
 }
 
 /** The document's history head, read from `meta` (the `_meta` table of the transaction or connection reading it). */

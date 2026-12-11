@@ -567,7 +567,10 @@ export function openSqliteEngine(params: OpenSqliteEngineParams): SqliteEngine {
 			return asReadFailure({
 				detail: `The history of document "${documentId}"`,
 				work: function readStatus() {
-					return readHistoryStatus({ db, documentId })
+					return {
+						...readHistoryStatus({ db, documentId }),
+						version: versionOf({ documentId }),
+					}
 				},
 			})
 		},
