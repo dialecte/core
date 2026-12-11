@@ -23,6 +23,21 @@ export const CONTRACT_SESSION_LONE_SURROGATE_VALUE = 'lone-surrogate'
 /** A record of the session's tag whose `bB` holds this value is created again by the session, under its own id. */
 export const CONTRACT_SESSION_REUSE_VALUE = 'reuse'
 
+/** A record of the session's tag whose `bB` holds this value gets a diagnostic whose `meta.contentHash` is the one its session was told. */
+export const CONTRACT_SESSION_TELL_HASH_VALUE = 'tell-hash'
+
+/** A record of the session's tag whose `bB` holds this value gets a diagnostic whose `meta.parsedAttributes` lists the attributes it was handed as parsed (`name=value`). */
+export const CONTRACT_SESSION_TELL_PARSED_VALUE = 'tell-parsed'
+
+/** A record of the session's tag whose `bB` holds this value is handed back by the session with `aB` set to {@link CONTRACT_SESSION_REPLACED_AB}: the import stores that record. */
+export const CONTRACT_SESSION_REPLACE_VALUE = 'replace'
+
+/** The `aB` the session puts on a record it hands back. */
+export const CONTRACT_SESSION_REPLACED_AB = 'replaced'
+
+/** A record of the session's tag whose `bB` holds this value is handed back by the session under another id: the import fails. */
+export const CONTRACT_SESSION_REPLACE_ID_VALUE = 'replace-id'
+
 /** A record of the session's tag whose `bB` holds this value makes the session wait for the case's release. */
 export const CONTRACT_SESSION_HOLD_VALUE = 'hold'
 

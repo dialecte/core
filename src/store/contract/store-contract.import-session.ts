@@ -6,9 +6,14 @@ import {
 	CONTRACT_SESSION_FUNCTION_VALUE,
 	CONTRACT_SESSION_HOLD_VALUE,
 	CONTRACT_SESSION_LONE_SURROGATE_VALUE,
+	CONTRACT_SESSION_REPLACE_ID_VALUE,
+	CONTRACT_SESSION_REPLACE_VALUE,
+	CONTRACT_SESSION_REPLACED_AB,
 	CONTRACT_SESSION_REUSE_VALUE,
 	CONTRACT_SESSION_SEEN_ATTRIBUTE,
 	CONTRACT_SESSION_STEP,
+	CONTRACT_SESSION_TELL_HASH_VALUE,
+	CONTRACT_SESSION_TELL_PARSED_VALUE,
 	CONTRACT_SESSION_TAG,
 	HOLD_ID_SEPARATOR,
 } from './store-contract.constants'
@@ -27,6 +32,7 @@ import type {
 	AnyRawRecord,
 	DialecteHooks,
 	ImportSession,
+	ImportSessionParams,
 } from '@/types'
 
 /**
@@ -162,14 +168,22 @@ function holdIdOf(params: { handed: { record: AnyRawRecord }[] }): string | unde
  * when one of them has `bB` set to the fail value, and waits for the
  * case's release when one has it set to the hold value (`holdContractImport`, every file holding it
  * is held; `releaseAfterAbort` stops it with its own error once it sees its import aborted). It reports its step
- * once per record it was handed (`CONTRACT_SESSION_STEP`).
+ * once per record it was handed (`CONTRACT_SESSION_STEP`). A record whose `bB` holds the tell-hash value gets the
+ * file's content hash in its diagnostic (`hashImportedFile` is set); one holding the tell-parsed value, its attributes as
+ * parsed. One holding the replace value is handed back with another `aB`; the replace-id value, under another id.
  */
-function createContractImportSession(): ImportSession {
-	const handed: { record: AnyRawRecord; ancestry: string[] }[] = []
+function createContractImportSession(params: ImportSessionParams): ImportSession {
+	const { contentHash } = params
+	const handed: { record: AnyRawRecord; ancestry: string[]; parsed: string[] }[] = []
 	return {
 		recordTagNames: [CONTRACT_SESSION_TAG],
-		beforeImportRecord: ({ record, ancestry }) => {
-			handed.push({ record, ancestry: ancestry.map((ancestor) => ancestor.tagName) })
+		beforeImportRecord: ({ record, ancestry, parsedAttributes }) => {
+			handed.push({
+				record,
+				ancestry: ancestry.map((ancestor) => ancestor.tagName),
+				parsed: parsedAttributes.map((attribute) => `${attribute.name}=${attribute.value}`),
+			})
+			return replacementOf({ record })
 		},
 		// read as optional, as a hook may: the cases that do not look at the context stand without it
 		afterImport: async (context?: AfterImportContext) => {
@@ -193,7 +207,7 @@ function createContractImportSession(): ImportSession {
 					recordId: record.id,
 					attributes: [{ name: CONTRACT_SESSION_SEEN_ATTRIBUTE, value: 'yes' }],
 				})),
-				diagnostics: handed.map(({ record, ancestry }) =>
+				diagnostics: handed.map(({ record, ancestry, parsed }) =>
 					createDiagnostic(CONTRACT_SESSION_DIAGNOSTICS, 'seen', {
 						ref: { tagName: record.tagName, id: record.id },
 						meta: {
@@ -204,11 +218,32 @@ function createContractImportSession(): ImportSession {
 							...(holdsValue({ record, value: CONTRACT_SESSION_LONE_SURROGATE_VALUE }) && {
 								note: CONTRACT_LONE_SURROGATE_TEXT,
 							}),
+							...(holdsValue({ record, value: CONTRACT_SESSION_TELL_HASH_VALUE }) && {
+								contentHash,
+							}),
+							...(holdsValue({ record, value: CONTRACT_SESSION_TELL_PARSED_VALUE }) && {
+								parsedAttributes: parsed,
+							}),
 						},
 					}),
 				),
 			}
 		},
+	}
+}
+
+/** The record the session hands back in place of `record`, as its `bB` asks; none when it asks for nothing. */
+function replacementOf(params: { record: AnyRawRecord }): AnyRawRecord | undefined {
+	const { record } = params
+	if (holdsValue({ record, value: CONTRACT_SESSION_REPLACE_ID_VALUE })) {
+		return { ...record, id: `${record.id}-other` }
+	}
+	if (!holdsValue({ record, value: CONTRACT_SESSION_REPLACE_VALUE })) return undefined
+	return {
+		...record,
+		attributes: record.attributes.map((attribute) =>
+			attribute.name === 'aB' ? { ...attribute, value: CONTRACT_SESSION_REPLACED_AB } : attribute,
+		),
 	}
 }
 
@@ -223,7 +258,7 @@ function sessionFix(): void {}
 
 /** The hooks of the contract dialecte: the contract session, made fresh for each import. */
 export function createContractHooks(): DialecteHooks<AnyDialecteConfig> {
-	return { createImportSession: createContractImportSession }
+	return { hashImportedFile: true, createImportSession: createContractImportSession }
 }
 
 /** What every contract leg imports with: core's test config, the contract session, perf on. */

@@ -2,7 +2,7 @@ import type { Diagnostic } from '@/diagnostics'
 import type { Perf } from '@/perf'
 import type { ImportReporter } from '@/store/import-progress/import-progress.types'
 import type { ImportTarget } from '@/store/store.types'
-import type { AnyDialecteConfig, ChunkOptions, DialecteHooks } from '@/types'
+import type { AnyDialecteConfig, AnyRawRecord, ChunkOptions, DialecteHooks } from '@/types'
 
 /**
  * What the parse writes through: the file's records, then its session's writes; registering the document and marking
@@ -35,3 +35,9 @@ export type ParseXmlFileResult = {
 	/** What the import session had to say; `[]` when nothing */
 	diagnostics: Diagnostic[]
 }
+
+/** What core keeps of a record handed to the import session: its id, tag name, namespace, parent and children. */
+export type RecordIdentity = Pick<
+	AnyRawRecord,
+	'id' | 'tagName' | 'namespace' | 'parent' | 'children'
+>

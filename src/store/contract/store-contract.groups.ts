@@ -3,6 +3,7 @@ import { STORE_ATTRIBUTE_CONTRACT } from './store-contract.attribute-lookup.case
 import { STORE_CONTRACT } from './store-contract.cases'
 import { STORE_COMMIT_CHANGES_CONTRACT } from './store-contract.commit-changes.cases'
 import { STORE_EXPORT_CONTRACT } from './store-contract.export.cases'
+import { STORE_IMPORT_SESSION_CONTRACT } from './store-contract.import-session.cases'
 import { STORE_MOVE_CONTRACT } from './store-contract.move.cases'
 import { STORE_PATH_CONTRACT } from './store-contract.path.cases'
 import { STORE_TAG_INDEX_CONTRACT } from './store-contract.tag-index.cases'
@@ -28,6 +29,7 @@ export function contractGroups(): StoreContractGroup[] {
 			...STORE_VERSIONED_READ_CONTRACT,
 			...STORE_VERSIONS_CONTRACT,
 			...STORE_COMMIT_CHANGES_CONTRACT,
+			...STORE_IMPORT_SESSION_CONTRACT,
 		},
 		announce: STORE_ANNOUNCE_CONTRACT,
 		export: STORE_EXPORT_CONTRACT,

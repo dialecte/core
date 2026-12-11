@@ -1,3 +1,4 @@
+import { sha256OfStream } from './content-hash'
 import { DEFAULT_BATCH_SIZE, DEFAULT_CHUNK_SIZE } from './parse-xml-document.constants'
 import { setSaxParser } from './parser'
 
@@ -89,6 +90,9 @@ async function parseWithReporter(
 		return { documentId, recordCount: 0, diagnostics: [] }
 	}
 
+	// the bytes as given, before beforeImport rewrites them: read once more, only when the dialecte asks
+	const contentHash = await contentHashOf({ file, hooks, signal: control.signal, perf })
+
 	const beforeImport = hooks?.beforeImport
 	if (beforeImport) {
 		const rawXml = await file.text()
@@ -100,7 +104,7 @@ async function parseWithReporter(
 	const batchSize = chunkOptions?.batchSize ?? DEFAULT_BATCH_SIZE
 
 	// One session per file: its state is this file's only, and it is dropped after afterImport.
-	const importSession = hooks?.createImportSession?.({ documentId, configKey })
+	const importSession = importSessionOf({ hooks, documentId, configKey, contentHash })
 	const sax = setSaxParser({
 		dialecteConfig: config,
 		useCustomRecordsIds,
@@ -132,6 +136,49 @@ async function parseWithReporter(
 	})
 
 	return { documentId, recordCount: parsedCount + recordDelta, diagnostics }
+}
+
+// ── Content hash ─────────────────────────────────────────────────────────────
+
+/** This file's import session, when the dialecte makes one: told the content hash when there is one. */
+function importSessionOf(params: {
+	hooks: ParseXmlFileParams['hooks']
+	documentId: string
+	configKey: string
+	contentHash: string | undefined
+}): ImportSession | undefined {
+	const { hooks, documentId, configKey, contentHash } = params
+	return hooks?.createImportSession?.({
+		documentId,
+		configKey,
+		...(contentHash !== undefined && { contentHash }),
+	})
+}
+
+/**
+ * The SHA-256 of the file's bytes when the hooks ask for it (`hashImportedFile`), read in a pass of their own before
+ * the parse; an abort while it reads, or once it has read, is the import's (`IMPORT_ABORTED`).
+ */
+async function contentHashOf(params: {
+	file: File
+	hooks: ParseXmlFileParams['hooks']
+	signal?: AbortSignal
+	perf: Perf
+}): Promise<string | undefined> {
+	const { file, hooks, signal, perf } = params
+	if (!hooks?.hashImportedFile) return undefined
+	throwIfAborted({ signal, file })
+	perf.start('import::hash')
+	try {
+		const contentHash = await sha256OfStream({ stream: file.stream(), signal })
+		throwIfAborted({ signal, file })
+		return contentHash
+	} catch (thrown) {
+		throwIfAborted({ signal, file })
+		throw thrown
+	} finally {
+		perf.stop('import::hash')
+	}
 }
 
 // ── Stream processing ────────────────────────────────────────────────────────
