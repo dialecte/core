@@ -41,11 +41,12 @@ import type {
 	ProjectChannelResync,
 	ProjectParams,
 	ProjectState,
+	DocumentEntry,
 	DocumentRecord,
 } from './types'
 import type { ExtensionModules, MergedExtensions, QueryExtensions, Query } from '@/document'
 import type { Perf } from '@/perf'
-import type { ImportFileResult, ImportProgress, Store, StoreNotice } from '@/store'
+import type { HistoryStep, ImportFileResult, ImportProgress, Store, StoreNotice } from '@/store'
 import type { AnyDialecteConfig, BlobAttachment, BlobRecord, DialecteHooks } from '@/types'
 
 // ── Project class ────────────────────────────────────────────────────────────
@@ -102,6 +103,10 @@ export class Project<
 	private _channelName?: string
 	/** In-flight fire-and-forget work triggered by foreign messages, awaited on teardown. */
 	private readonly pendingBroadcastWork = new Set<Promise<void>>()
+	private readonly historyReads = new WeakMap<
+		DocumentEntry,
+		ReturnType<Store['getHistoryStatus']>
+	>()
 	private readonly storage: ProjectParams<GenericConfig>['storage']
 	/**
 	 * The dialecte the project belongs to (its declaration's `id`), when its factory said: with the name, which
@@ -665,12 +670,9 @@ export class Project<
 				// Tracked fire-and-forget: a late foreign message must not refresh
 				// flags on a store that teardown already closed.
 				this.trackBroadcastWork({
-					work: this.refreshHistoryStatus(message.documentId),
+					work: this.refreshHistoryAndSignal({ documentId: message.documentId }),
 					told: message.type,
 				})
-				// A cross-realm commit changed this document — wake local subscribers so
-				// the UI refetches (the fold above already updated the shared entry).
-				this.signalStateChange(message.documentId, true)
 				break
 			}
 		}
@@ -750,13 +752,40 @@ export class Project<
 		await this.readHistoryStatus({ store: this.store, documentId })
 	}
 
+	private async refreshHistoryAndSignal(params: { documentId: string }): Promise<void> {
+		try {
+			await this.refreshHistoryStatus(params.documentId)
+		} finally {
+			if (!this.closing) {
+				try {
+					this.signalStateChange(params.documentId, true)
+				} catch (thrown) {
+					// A subscriber's failure must not replace the history read's failure.
+					this.reportFoldFailure({ told: 'commit', thrown })
+				}
+			}
+		}
+	}
+
 	/** A document's canUndo/canRedo read from `store` into its entry (the open's own read, before calls are taken). */
 	private async readHistoryStatus(params: { store: Store; documentId: string }): Promise<void> {
 		const entry = this.state.documents.get(params.documentId)
 		if (!entry) return
-		const { canUndo, canRedo } = await params.store.getHistoryStatus(params.documentId)
-		entry.canUndo = canUndo
-		entry.canRedo = canRedo
+		const read = params.store.getHistoryStatus(params.documentId)
+		this.historyReads.set(entry, read)
+		let currentRead = read
+		while (this.state.documents.get(params.documentId) === entry) {
+			const { canUndo, canRedo } = await currentRead
+			if (this.state.documents.get(params.documentId) !== entry) return
+			const latestRead = this.historyReads.get(entry)
+			if (latestRead && latestRead !== currentRead) {
+				currentRead = latestRead
+				continue
+			}
+			entry.canUndo = canUndo
+			entry.canRedo = canRedo
+			return
+		}
 	}
 
 	/**
@@ -1242,11 +1271,11 @@ export class Project<
 
 	/**
 	 * Revert the last committed transaction of a document and tell other tabs what it changed (the commit's inverse).
-	 * Does nothing, and tells nothing, when there is nothing to undo.
+	 * Answers the applied step and its changes, or `false` when there is nothing to undo.
 	 *
 	 * @intent undo the last change to a document, roll back a commit
 	 */
-	async undo(documentId: string): Promise<void> {
+	async undo(documentId: string): Promise<HistoryStep | false> {
 		return this.counted(async () => {
 			const documentState = this.state.documents.get(documentId)
 
@@ -1262,7 +1291,7 @@ export class Project<
 				write: () => this.store.undo({ documentId, changeId }),
 			})
 			// nothing stepped: nothing changed, nothing told
-			if (step === false) return
+			if (step === false) return false
 			this.voidReadScopes(documentId)
 			// Update local state deterministically (the channel echo would do this
 			// too, but asynchronously) before announcing.
@@ -1279,16 +1308,17 @@ export class Project<
 				version: step.version,
 			})
 			this.signalStateChange(documentId, true)
+			return step
 		})
 	}
 
 	/**
 	 * Re-apply the last undone transaction of a document and tell other tabs what it changed (the commit's changes).
-	 * Does nothing, and tells nothing, when there is nothing to redo.
+	 * Answers the applied step and its changes, or `false` when there is nothing to redo.
 	 *
 	 * @intent redo an undone change to a document
 	 */
-	async redo(documentId: string): Promise<void> {
+	async redo(documentId: string): Promise<HistoryStep | false> {
 		return this.counted(async () => {
 			const documentState = this.state.documents.get(documentId)
 
@@ -1304,7 +1334,7 @@ export class Project<
 				write: () => this.store.redo({ documentId, changeId }),
 			})
 			// nothing stepped: nothing changed, nothing told
-			if (step === false) return
+			if (step === false) return false
 			this.voidReadScopes(documentId)
 			const timestamp = Date.now()
 			documentState.lastUpdate = timestamp
@@ -1319,6 +1349,7 @@ export class Project<
 				version: step.version,
 			})
 			this.signalStateChange(documentId, true)
+			return step
 		})
 	}
 

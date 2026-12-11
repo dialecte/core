@@ -78,8 +78,12 @@ describe('read scope, guards', () => {
 				})
 				await prepared.commit()
 			},
-			undo: () => project.undo(document.documentId),
-			redo: () => project.redo(document.documentId),
+			undo: async () => {
+				await project.undo(document.documentId)
+			},
+			redo: async () => {
+				await project.redo(document.documentId)
+			},
 		}
 		const expected = kind === 'undo' ? ['changed', 'one'] : ['one', 'changed']
 		log.length = 0
