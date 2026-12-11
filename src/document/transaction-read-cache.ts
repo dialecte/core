@@ -1,7 +1,6 @@
 import {
 	COMPLETE_TAG_AT_LOOKUP,
 	LARGE_DOCUMENT_RECORDS,
-	READ_EPOCH_KEY,
 	RECORDS_PER_LOOKUP,
 	TRANSACTION_READ_CACHE_PERF,
 } from './transaction-read-cache.constants'
@@ -207,27 +206,6 @@ export function noteReadsOf(params: {
 	if (cache) noteStoredRecords({ cache, records, completes })
 	else for (const record of records) context.recordCache.set(record.id, record)
 	if (singletonKey && records[0]) context.recordCache.set(singletonKey, records[0])
-}
-
-/**
- * Give a transaction its document's read epoch: a change told on the project channel (another view's commit, an undo,
- * a reimport) then empties the transaction's read cache before its next read. Carried under a symbol, off the
- * transaction's public surface.
- *
- * @internal Used by Document as it makes a transaction.
- */
-export function wireReadEpoch(params: { transaction: object; readEpoch: () => number }): void {
-	Object.defineProperty(params.transaction, READ_EPOCH_KEY, {
-		value: params.readEpoch,
-		enumerable: false,
-		writable: true,
-		configurable: true,
-	})
-}
-
-/** The read epoch wired into a transaction, `undefined` when no Document wired one. */
-export function readEpochOf(params: { transaction: object }): (() => number) | undefined {
-	return Reflect.get(params.transaction, READ_EPOCH_KEY) as (() => number) | undefined
 }
 
 /**

@@ -12,7 +12,12 @@ import { Query, Transaction } from '@/document'
  */
 export function reservedModuleKeys(): ReadonlySet<string> {
 	const query = new Query(never(), never(), '')
-	const transaction = new Transaction(never(), never(), '', never())
+	const transaction = new Transaction({
+		store: never(),
+		dialecteConfig: never(),
+		documentId: '',
+		documentActivity: never(),
+	})
 
 	// force the lazily set members so their own keys exist
 	void query.any

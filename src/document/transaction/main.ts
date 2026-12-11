@@ -5,7 +5,6 @@ import {
 	createTransactionReadCache,
 	dropTransactionReadCache,
 	followReadEpoch,
-	readEpochOf,
 } from '../transaction-read-cache'
 import { TRANSACTION_READ_CACHE_PERF } from '../transaction-read-cache.constants'
 import { AnyTransaction } from './any'
@@ -28,12 +27,11 @@ import type { Context, StagedOperations } from '../types'
 import type { CloneResult } from './clone'
 import type { CommittedTransaction } from './commit/commit.types'
 import type { AddChildParams } from './create'
+import type { TransactionParams } from './main.types'
 import type { MoveParams } from './move'
 import type { MovePointer } from './move/move.types'
 import type { UpdateParams } from './update'
 import type { Ref, RefOrRecord } from '@/document'
-import type { Perf } from '@/perf'
-import type { Store } from '@/store'
 import type {
 	AnyDialecteConfig,
 	ChildrenOf,
@@ -58,7 +56,7 @@ import type {
  *
  * Lifecycle: created by Document → used in callback → committed by Document → discarded.
  *
- * Subclass in a dialecte (e.g. SclTransaction) to add domain-specific mutations.
+ * Subclass in a dialecte to add domain-specific mutations.
  */
 export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<GenericConfig> {
 	/** Ordered write log + derived by-id index (kept in sync by stageOperation). */
@@ -74,19 +72,20 @@ export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<
 	/** A transaction always reports 'transaction' (see Query.kind). */
 	override readonly kind = 'transaction' as const
 
-	constructor(
-		store: Store,
-		dialecteConfig: GenericConfig,
-		documentId: string,
-		documentActivity: DocumentState,
-		hooks?: TransactionHooks<GenericConfig>,
-		perf: Perf = NOOP_PERF,
-		signalStateChange: (terminal: boolean) => void = () => {},
-	) {
-		super(store, dialecteConfig, documentId, perf)
+	/** The epoch a read cache follows, when the transaction was made with one (a Document hands its own: a transaction made with none follows none). */
+	private readonly readEpoch: (() => number) | undefined
+
+	constructor(params: TransactionParams<GenericConfig>) {
+		const { store, dialecteConfig, documentId, documentActivity, hooks, perf, signalStateChange } =
+			params
+		super(store, dialecteConfig, documentId, perf ?? NOOP_PERF)
 		this.documentActivity = documentActivity
 		this.hooks = hooks
-		this.progressReporter = createProgressReporter(documentActivity, signalStateChange)
+		this.readEpoch = params.readEpoch
+		this.progressReporter = createProgressReporter(
+			documentActivity,
+			signalStateChange ?? function ignoreStateChange() {},
+		)
 	}
 
 	/** Reachable by extensions via `tx.progress` to report coarse progress. */
@@ -121,7 +120,7 @@ export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<
 	 */
 	protected override get context(): Context<GenericConfig> {
 		// every read starts here: a change told since the cache was filled (another view's commit) empties it first
-		if (followReadEpoch({ cache: this.readCache, readEpoch: readEpochOf({ transaction: this }) })) {
+		if (followReadEpoch({ cache: this.readCache, readEpoch: this.readEpoch })) {
 			this.perf.count(TRANSACTION_READ_CACHE_PERF.dropped)
 		}
 		return {

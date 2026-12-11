@@ -97,5 +97,5 @@ export async function openCountedProject(params: {
 		storage: { type: 'custom', store },
 	})
 	Object.assign(calls, noCalls())
-	return { project, document: source.document, calls, name }
+	return { project, document: source.document, calls, name, store }
 }

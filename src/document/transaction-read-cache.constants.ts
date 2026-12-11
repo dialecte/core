@@ -22,6 +22,3 @@ export const TRANSACTION_READ_CACHE_PERF = {
 	/** The document's record count read from the store (the store tally every count read takes). */
 	storeCount: 'core::store::count',
 } as const
-
-/** Where a transaction carries its document's read epoch (`wireReadEpoch`): off its public surface. */
-export const READ_EPOCH_KEY = Symbol('dialecte.transactionReadEpoch')
