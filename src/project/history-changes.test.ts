@@ -101,6 +101,54 @@ function inverseOf(changes: CommitChanges): CommitChanges {
 }
 
 const CASES: Record<string, (storage: StorageOf) => Promise<void>> = {
+	'an undo after an update returns the applied change': async function undoAnswersChange(storage) {
+		const name = `history-changes-${crypto.randomUUID()}`
+		const project = await openProject({ storage, name })
+		const { documentId } = await project.importFile(sourceFile(), { useCustomRecordsIds: true })
+		await project.openDocument(documentId).transaction(async (tx) => {
+			await tx.update({ tagName: 'B', id: 'b' }, { attributes: { aB: 'changed' } })
+		})
+
+		const result = await project.undo(documentId)
+
+		expect(result).toMatchObject({
+			changeId: expect.any(String),
+			changes: {
+				created: [],
+				updated: [{ id: 'b', tagName: 'B', parentId: 'root' }],
+				deleted: [],
+			},
+		})
+	},
+	'a redo after an undo returns the applied change': async function redoAnswersChange(storage) {
+		const name = `history-changes-${crypto.randomUUID()}`
+		const project = await openProject({ storage, name })
+		const { documentId } = await project.importFile(sourceFile(), { useCustomRecordsIds: true })
+		await project.openDocument(documentId).transaction(async (tx) => {
+			await tx.update({ tagName: 'B', id: 'b' }, { attributes: { aB: 'changed' } })
+		})
+		await project.undo(documentId)
+
+		const result = await project.redo(documentId)
+
+		expect(result).toMatchObject({
+			changeId: expect.any(String),
+			changes: {
+				created: [],
+				updated: [{ id: 'b', tagName: 'B', parentId: 'root' }],
+				deleted: [],
+			},
+		})
+	},
+	'undo and redo with no history return false': async function noHistoryAnswersFalse(storage) {
+		const name = `history-changes-${crypto.randomUUID()}`
+		const project = await openProject({ storage, name })
+		const { documentId } = await project.importFile(sourceFile(), { useCustomRecordsIds: true })
+
+		const undo = await project.undo(documentId)
+		const redo = await project.redo(documentId)
+		expect({ undo, redo }).toEqual({ undo: false, redo: false })
+	},
 	'a commit with a delete, its undo, its redo → a second project hears each with the writer’s changes':
 		async function heardByTheSecond(storage) {
 			const name = `history-changes-${crypto.randomUUID()}`

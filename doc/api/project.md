@@ -352,6 +352,8 @@ await project.redo(documentId)
 
 Each call updates the document's shared `DocumentEntry` deterministically — `lastUpdate` plus `canUndo`/`canRedo` recomputed from the store's history — then posts a `commit` message with the step's `changes` under an id of its own (`changeId`), so other tabs converge: an undo tells the commit's inverse (the records it deleted in `created`, the records it updated with their parent before it, the records it created in `deleted`), a redo the commit's own changes. An undo or a redo with nothing to step changes nothing and posts nothing, on every store.
 
+Both calls return `false` when nothing was stepped, or a `HistoryStep` with the step's `changeId`, its `changes` (created, updated and deleted record references, or `{ unknown: true }` when details exceed the cap), and an optional store `version`. The returned ID is the same as the one in the step's `commit` message. A rejected call may have changed the document before a later read or notification failed; do not assume rejection means nothing was written.
+
 ## Project channel & events
 
 Every change of the project - made by this Project, one of its Documents, or another project of it in this page, another tab or an iframe - is announced on a `BroadcastChannel`. The channel is the project's public event contract: a listener hears each change once.

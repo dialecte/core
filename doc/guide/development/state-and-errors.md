@@ -178,6 +178,12 @@ onScopeDispose(unsubscribe)
 - The subscriber registry lives on the owning `Project` (keyed by `documentId`),
   so every `Document` for the same file shares one set and `Project.undo`/`redo`
   reach it.
+- For a commit received from another Project instance, the terminal notification
+  follows the history-status refresh. If the refresh succeeds, a subscriber can
+  read the updated `canUndo` and `canRedo` flags from `project.state.documents`
+  without polling. If the history read fails, Core reports the failure and still
+  notifies subscribers of the document change; the flags retain their last-known
+  values. An older history read cannot overwrite the result of a newer read.
 
 ### DocumentEntry (Project-level)
 

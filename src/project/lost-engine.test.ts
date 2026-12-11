@@ -481,8 +481,11 @@ describe('a project whose engine is lost during its write', () => {
 
 	type HistoryCase = {
 		member: 'undo' | 'redo' | 'removeDocument'
-		prepare?: (params: { project: Project<AnyDialecteConfig>; documentId: string }) => Promise<void>
-		write: (params: { project: Project<AnyDialecteConfig>; documentId: string }) => Promise<void>
+		prepare?: (params: {
+			project: Project<AnyDialecteConfig>
+			documentId: string
+		}) => Promise<unknown>
+		write: (params: { project: Project<AnyDialecteConfig>; documentId: string }) => Promise<unknown>
 		heard: string
 		expected: (params: { project: Project<AnyDialecteConfig>; documentId: string }) => void
 	}

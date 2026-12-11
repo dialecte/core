@@ -44,7 +44,7 @@ in the installed `.d.ts` or the repo before calling. Paths are relative to the c
   worker and in Node.
 - `initEmptyDocument()`, `removeDocument(id)`, `getDocuments()`, `getDocument(id)`,
   `openDocument(id)`, `getDocumentStatus(id)`, `getDocumentConfig(id)`.
-- `undo(id)` / `redo(id)` - store-level change log.
+- `undo(id)` / `redo(id)` - store-level change log; returns the applied `HistoryStep` or `false` when nothing stepped.
 - Blobs: `addBlob`, `getBlob`, `exportBlob`, `attachBlob`, `detachBlob`, `removeBlob`,
   `getBlobsByDocument`, `getBlobsByRecord`, `getStandaloneBlobs`. `getDatabaseInstance()` for the raw DB.
 - Cross-document: `queryFirst(fn)`, `queryAll(fn)`.
@@ -62,6 +62,9 @@ in the installed `.d.ts` or the repo before calling. Paths are relative to the c
 - `transaction(fn, { label? })` - callback → `beforeCommit` → atomic commit → broadcast → history.
 - `prepare(fn)` → `{ operations, summary, query, commit(), discard() }` - preview before commit.
 - `state` (`loading, error, progress, history, lastUpdate`), `subscribe(cb)`, `documentId`.
+- A foreign commit's terminal subscription notification follows its history-status refresh:
+  on success, the project's document registry holds the updated `canUndo`/`canRedo` when the callback runs.
+  A failed history read is reported and still notifies subscribers of the document change, with last-known flags.
 
 ## Method index (generated from the source)
 

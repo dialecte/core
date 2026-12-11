@@ -19,12 +19,12 @@ function openProject(name: string) {
 	return new Project({ configs: { default: CONFIG }, storage: resolveTestStorage({}) }).open(name)
 }
 
-function minimalXml(): string {
-	return `<Root xmlns="${CONFIG.namespaces.default.uri}"><A/></Root>`
-}
-
 async function importOne(project: Project<AnyDialecteConfig>): Promise<string> {
-	const file = new File([minimalXml()], 'test.xml', { type: 'application/xml' })
+	const file = new File(
+		[`<Root xmlns="${CONFIG.namespaces.default.uri}"><A/></Root>`],
+		'test.xml',
+		{ type: 'application/xml' },
+	)
 	const { documentId } = await project.importFile(file)
 	return documentId
 }
@@ -175,4 +175,69 @@ describe('canUndo/canRedo history status', () => {
 		expect(entryB?.canUndo).toBe(true)
 		expect(entryB?.canRedo).toBe(false)
 	})
+
+	it.each([
+		{
+			operation: 'commit',
+			prepare: async function prepareCommit(_params: {
+				project: Project<AnyDialecteConfig>
+				documentId: string
+			}) {},
+			act: commitRootChange,
+			expected: { canUndo: true, canRedo: false },
+		},
+		{
+			operation: 'undo',
+			prepare: commitRootChange,
+			act: async function undo(params: {
+				project: Project<AnyDialecteConfig>
+				documentId: string
+			}) {
+				await params.project.undo(params.documentId)
+			},
+			expected: { canUndo: false, canRedo: true },
+		},
+		{
+			operation: 'redo',
+			prepare: async function prepareRedo(params: {
+				project: Project<AnyDialecteConfig>
+				documentId: string
+			}) {
+				await commitRootChange(params)
+				await params.project.undo(params.documentId)
+			},
+			act: async function redo(params: {
+				project: Project<AnyDialecteConfig>
+				documentId: string
+			}) {
+				await params.project.redo(params.documentId)
+			},
+			expected: { canUndo: true, canRedo: false },
+		},
+	])(
+		'another Project performs $operation → its subscriber sees the refreshed history flags',
+		async ({ prepare, act, expected }) => {
+			const name = projectName()
+			const writer = await openProject(name)
+			const documentId = await importOne(writer)
+			await prepare({ project: writer, documentId })
+
+			const reader = await openProject(name)
+			cleanups.push(() => reader.close())
+			cleanups.push(() => writer.destroy())
+			const notified = Promise.withResolvers<unknown>()
+			const unsubscribe = reader.openDocument(documentId).subscribe(function readHistory() {
+				const entry = reader.state.documents.get(documentId)
+				notified.resolve({ canUndo: entry?.canUndo, canRedo: entry?.canRedo })
+			})
+			try {
+				await act({ project: writer, documentId })
+
+				const observed = await notified.promise
+				expect(observed).toEqual(expected)
+			} finally {
+				unsubscribe()
+			}
+		},
+	)
 })
