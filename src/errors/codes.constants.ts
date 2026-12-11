@@ -467,6 +467,15 @@ export const ERROR_CATALOG = {
 			docs: `${CORE_DOCS_URL}/guide/extensions/#registering-extensions`,
 		},
 	},
+	EXTENSION_NAME_RESERVED: {
+		code: 'D6002',
+		message: 'Extension module key names a Query or Transaction member',
+		explanation: {
+			when: 'An extension module is registered under a key that a query or a transaction already uses for one of its own members (for example `store`, `kind`, `getRecord` or `any`).',
+			fix: 'Register the module under another key.',
+			docs: `${CORE_DOCS_URL}/guide/extensions/#registering-extensions`,
+		},
+	},
 
 	// D7xxx — Project
 	UNKNOWN_CONFIG_KEY: {

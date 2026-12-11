@@ -11,6 +11,7 @@ import {
 	PROBE_SAME_METHOD_MODULES,
 	SECOND_MODULES,
 } from './extend.test-modules.constants'
+import { modulesKeyed, thrownBy } from './reserved-keys.test-modules.constants'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -122,5 +123,75 @@ describe('a Document extended with modules', () => {
 
 		expect(toDialecteError(thrown)?.key).toBe('EXTENSION_METHOD_COLLISION')
 		expect(view).toBeUndefined()
+	})
+})
+
+// A module key naming a member of a query or transaction is refused by `extend`, and no view is made.
+describe('a Document extended with a module keyed as a member', () => {
+	const projects: Array<{ destroy: () => Promise<void> }> = []
+
+	afterEach(async () => {
+		await Promise.all(projects.map((project) => project.destroy()))
+		projects.length = 0
+	})
+
+	async function open() {
+		const log: VersionedReadLog = []
+		const store = versionedStore({ store: inMemoryTestStore({ name: crypto.randomUUID() }), log })
+		const opened = await openScopedProject({ store, log, sourceXml: EXTEND_SOURCE_XML })
+		projects.push(opened.project)
+		return opened
+	}
+
+	it('a module keyed getRecord handed to extend → EXTENSION_NAME_RESERVED, no view made', async () => {
+		const { document } = await open()
+		const keysBefore = Object.keys(document.query)
+		let view: unknown
+
+		const thrown = thrownBy(function extendWithGetRecord() {
+			view = document.extend(modulesKeyed('getRecord'))
+		})
+
+		expect(toDialecteError(thrown)?.key).toBe('EXTENSION_NAME_RESERVED')
+		expect(view).toBeUndefined()
+		expect(Object.keys(document.query)).toEqual(keysBefore)
+		expect(Object.hasOwn(document.query, 'getRecord')).toBe(false)
+	})
+
+	it('a module keyed store (an instance field) → EXTENSION_NAME_RESERVED', async () => {
+		const { document } = await open()
+
+		const thrown = thrownBy(() => document.extend(modulesKeyed('store')))
+
+		expect(toDialecteError(thrown)?.key).toBe('EXTENSION_NAME_RESERVED')
+	})
+
+	it('a module keyed kind → EXTENSION_NAME_RESERVED', async () => {
+		const { document } = await open()
+
+		const thrown = thrownBy(() => document.extend(modulesKeyed('kind')))
+
+		expect(toDialecteError(thrown)?.key).toBe('EXTENSION_NAME_RESERVED')
+	})
+
+	it('a module keyed toString → EXTENSION_NAME_RESERVED', async () => {
+		const { document } = await open()
+
+		const thrown = thrownBy(() => document.extend(modulesKeyed('toString')))
+
+		expect(toDialecteError(thrown)?.key).toBe('EXTENSION_NAME_RESERVED')
+	})
+
+	it('a module keyed labels next to a base module keyed probe → still merged', async () => {
+		const { document } = await open()
+
+		const view = document.extend(modulesKeyed('labels'))
+
+		const query = view.query as unknown as {
+			labels: { noop: unknown }
+			probe: { readTwice: unknown }
+		}
+		expect(typeof query.labels.noop).toBe('function')
+		expect(typeof query.probe.readTwice).toBe('function')
 	})
 })

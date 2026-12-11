@@ -1,4 +1,4 @@
-import { mergeExtensions } from '@/helpers'
+import { mergeModules } from './merge-modules'
 
 import type {
 	ExtensionModules,
@@ -31,7 +31,7 @@ export function mergeRegistry<
 		baseModules[key] = { ...baseModules[key], transaction: group }
 	}
 
-	return mergeExtensions({
+	return mergeModules({
 		base: baseModules as ExtensionModules,
 		custom: modules,
 	}) as unknown as MergeRegistry<GenericBase, MergedExtensions<GenericAdded>>
