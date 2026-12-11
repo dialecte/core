@@ -7,9 +7,9 @@ import { buildDocumentState, reconcileDocumentState } from './state'
 import { isImporting, openableDocuments } from './state/document-lifecycle'
 
 import { Document } from '@/document'
+import { mergeModules } from '@/document/extend/merge-modules'
 import { READ_SCOPE_VOIDING_MESSAGES } from '@/document/query/read-scope/read-scope.constants'
 import { createDialecteError, throwDialecteError, toDialecteError } from '@/errors'
-import { mergeExtensions } from '@/helpers'
 import { createPerf } from '@/perf'
 import { newCallId } from '@/store/json-values'
 import {
@@ -495,7 +495,7 @@ export class Project<
 		this.perfEnabled = params.dev?.perf ?? false
 		this.perf = createPerf({ enabled: this.perfEnabled })
 		this.mergedExtensions = params.extensions
-			? (mergeExtensions({
+			? (mergeModules({
 					base: params.extensions.base,
 					custom: params.extensions.custom,
 				}) as MergedExtensions<GenericModules>)
