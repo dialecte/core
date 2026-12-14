@@ -16,7 +16,7 @@ import { testStoreFor } from '@/test/test-storage'
 
 import type { VersionedReadLog } from '../query/read-scope/read-scope.fixtures'
 import type * as ModulesFile from './extend.copies.modules.constants'
-import type { KeptQuery } from './extend.copies.modules.types'
+import type { KeptQuery, ModuleQuery } from './extend.copies.modules.types'
 import type { Store } from '@/store'
 import type { AnyRawRecord } from '@/types'
 
@@ -74,12 +74,11 @@ describe('a Document extended with modules, whichever copy of core their code co
 			log,
 		})
 
-		// the control: a second copy's own binder on this copy's query finds no scope to join, one scope per read
-		const bound = copyB.bindExtensions(
-			{ labels: modules.LOCAL_MODULES.labels.query },
-			document.query,
+		// the control: the module's plain verb on this copy's query finds no scope to join, one scope per read
+		await modules.LOCAL_MODULES.labels.query.readTwice(
+			document.query as unknown as ModuleQuery,
+			first,
 		)
-		await bound.labels.readTwice(first)
 		expect(log).toEqual([
 			{ member: 'get', first: first.id },
 			{ member: 'get', first: first.id },
@@ -220,5 +219,28 @@ describe('a Document extended with modules, whichever copy of core their code co
 			ids: [first.id, first.id],
 			reads: [{ member: 'get', first: first.id }],
 		})
+	})
+
+	it('an error thrown by copy A inside a copy B module → toDialecteError of copy B reads its key', async () => {
+		const { document, first } = await openOnMemory()
+		const error = copyA.createDialecteError('ELEMENT_NOT_FOUND', { detail: 'built by copy A' })
+		let kept: KeptQuery | undefined
+		let thrown: unknown
+
+		try {
+			document.extend(modules.LOCAL_MODULES).query.labels.throwAfterRead({
+				ref: first,
+				error,
+				keep: (value) => {
+					kept = value
+				},
+			})
+		} catch (caught) {
+			thrown = caught
+		}
+		await kept?.started
+
+		expect(thrown).toBe(error)
+		expect(copyB.toDialecteError(thrown)?.key).toBe('ELEMENT_NOT_FOUND')
 	})
 })

@@ -11,7 +11,13 @@ import { ignoreReadFailure, isConnectionLost, wasNotApplied } from '@/store/lost
 
 import type { QueryReads } from './query'
 import type { VersionedStore } from './query/read-scope/read-scope.types'
-import type { PreparedTransaction, DocumentRuntime, DocumentState } from './types'
+import type {
+	PreparedTransaction,
+	DocumentParams,
+	DocumentRuntime,
+	DocumentState,
+	ProjectWiring,
+} from './types'
 import type {
 	AllExtensions,
 	ExtensionModules,
@@ -106,30 +112,13 @@ export class Document<
 	private readonly readEpoch: () => number
 
 	/** What the owning Project handed this Document, kept so `extend` builds a view of the same document. */
-	private readonly projectWiring: ConstructorParameters<typeof Document>[5]
+	private readonly projectWiring: ProjectWiring
 
 	/** Track concurrent transactions to manage loading flag; shared with the views made by `extend`. */
 	private runtime: DocumentRuntime = { activeTransactions: 0 }
 
-	constructor(
-		store: Store,
-		config: GenericConfig,
-		documentId: string,
-		extensions: GenericExtension | undefined,
-		hooks: DialecteHooks<GenericConfig> | undefined,
-		project: {
-			state: DocumentState
-			channelName: string
-			broadcast: (message: ProjectChannelMessage) => void
-			refreshHistoryStatus: () => Promise<void>
-			perf: Perf
-			subscribeState: (callback: (terminal: boolean) => void) => () => void
-			signalStateChange: (terminal: boolean) => void
-			startWrite: () => () => void
-			readEpoch: () => number
-			voidReadScopes: () => void
-		},
-	) {
+	constructor(params: DocumentParams<GenericConfig, GenericExtension>) {
+		const { store, config, documentId, extensions, hooks, project } = params
 		this.projectWiring = project
 		this.store = store
 		this.config = config
@@ -159,14 +148,14 @@ export class Document<
 		modules: Added,
 	): Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>> {
 		const extensions = mergeRegistry({ base: this.extensionsRegistry, modules })
-		const view = new Document(
-			this.store,
-			this.config,
-			this.documentId,
+		const view = new Document({
+			store: this.store,
+			config: this.config,
+			documentId: this.documentId,
 			extensions,
-			this.hooks,
-			this.projectWiring,
-		)
+			hooks: this.hooks,
+			project: this.projectWiring,
+		})
 		view.runtime = this.runtime
 		return view
 	}
@@ -354,11 +343,12 @@ export class Document<
 		},
 	): Promise<PreparedTransaction<GenericConfig, GenericExtension>> {
 		this.assertNoActiveTransaction()
+		// built before anything is taken: a throw here leaves nothing to undo
+		const tx = this.makeTransaction()
 		this.runtime.activeTransactions++
 		this.state.loading = true
 		this.state.error = null
 
-		const tx = this.makeTransaction()
 		let reports: HookReports
 
 		try {

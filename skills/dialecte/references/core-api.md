@@ -138,12 +138,12 @@ general. Signatures in the installed `.d.ts`; behaviour:
 Hook-returned operations skip standardisation, guards and further hooks. A returned `deleted`
 needs the parent's `updated` (children list) too.
 
-## Extensions mechanism (`document/types.extensions.ts`, `helpers/merge-extensions.ts`, `document/bind-extensions.ts`)
+## Extensions mechanism (`document/types.extensions.ts`, `helpers/merge-extensions.ts`, the Document's binding in `document/bind-modules.ts`)
 
 - A module is `{ query?, transaction? }`, groups nest to any depth.
 - `mergeExtensions({ base, custom })` merges per method at Project construction; duplicates throw
   `EXTENSION_METHOD_COLLISION`.
-- `bindExtensions` drops the first argument: `fn(query, params)` becomes `doc.query.<ns>.fn(params)`.
+- Binding drops the first argument: `fn(query, params)` becomes `doc.query.<ns>.fn(params)`, through `doc.extend` or the Project's modules.
 - Inside a transaction both query and transaction groups are bound to `tx`.
 - Naming an augmented document: `ExtendedDocument<Config, Modules>`; do not hand-write intersections.
 
@@ -227,6 +227,6 @@ ref conversion `toRef` · record shapes `toRawRecord`/`toTreeRecord`/`widen` · 
 `getAttributes`/`readAttributes` · lookup by attributes `findByAttributes` · canonical order
 `orderAttributesBySequence`/`orderByConfigSequence` · definition `getDefinition`/`resolveDefinition`
 · xsi:type `canonicalXsiType` · namespaces `utils/namespaces.ts` · errors `invariant`/`throwDialecteError`
-· diagnostics `createDiagnostic` · binding `bindExtensions` ·
+· diagnostics `createDiagnostic` ·
 subtree copy `getTree` + `deepClone` (but check the dialecte for a faithful domain copy first) ·
 XML text `formatXml`.

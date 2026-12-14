@@ -1,5 +1,4 @@
 export { Document } from './document'
-export { bindExtensions } from './bind-extensions'
 export { createStagedOperations } from './staged-operations'
 export * from './query'
 export * from './transaction'
@@ -16,6 +15,8 @@ export type {
 	StagedOperations,
 	PreparedTransaction,
 	DocumentState,
+	DocumentParams,
+	ProjectWiring,
 	TransactionEntry,
 } from './types'
 

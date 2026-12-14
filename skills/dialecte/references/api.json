@@ -28,19 +28,6 @@
 			"declaredAt": "src/store/document-path.ts:144"
 		},
 		{
-			"path": "@dialecte/core.bindExtensions",
-			"root": "export",
-			"entry": "@dialecte/core",
-			"otherRoutes": [],
-			"signature": "<GenericExtensionsMap extends ExtensionMap<QueryExtensionFn | TransactionExtensionFn>>(extensionMap: GenericExtensionsMap | undefined, instance: unknown) => BoundExtensionMap<GenericExtensionsMap>",
-			"summary": "The extension map bound to an instance (a Query or a Transaction): same shape, each function called with the instance as its first argument, so the public API signature has that argument stripped.",
-			"intents": [
-				"attach an extension map to a query or a transaction",
-				"call extension functions as methods of an instance"
-			],
-			"declaredAt": "src/document/bind-extensions.ts:24"
-		},
-		{
 			"path": "@dialecte/core.blobTableName",
 			"root": "export",
 			"entry": "@dialecte/core",
@@ -1393,7 +1380,7 @@
 			"signature": "() => Promise<void>",
 			"summary": "Close the connection to the project's store, shared by every document of the project: after it, no document of this project can read or write. With a built-in store (local, in-memory), opening the project again gives a new store: documents opened before stay closed, open them again from the project. A custom store is reopened in place. To finish with the project, use `project.close`.",
 			"intents": ["close the project's database connection from a document"],
-			"declaredAt": "src/document/document.ts:507"
+			"declaredAt": "src/document/document.ts:497"
 		},
 		{
 			"path": "doc.destroy",
@@ -1405,7 +1392,7 @@
 				"delete the whole project database from a document",
 				"wipe every document of the project"
 			],
-			"declaredAt": "src/document/document.ts:519"
+			"declaredAt": "src/document/document.ts:509"
 		},
 		{
 			"path": "doc.extend",
@@ -1417,7 +1404,7 @@
 				"add local extension modules to a document handed over",
 				"call a module verb that shares the call's read scope"
 			],
-			"declaredAt": "src/document/document.ts:158"
+			"declaredAt": "src/document/document.ts:147"
 		},
 		{
 			"path": "doc.prepare",
@@ -1431,7 +1418,7 @@
 				"dry-run a transaction",
 				"read what beforeCommit computed in a preview"
 			],
-			"declaredAt": "src/document/document.ts:348"
+			"declaredAt": "src/document/document.ts:337"
 		},
 		{
 			"path": "doc.query.findAncestors",
@@ -1796,7 +1783,7 @@
 				"refresh a view after a commit or an undo",
 				"follow transaction progress"
 			],
-			"declaredAt": "src/document/document.ts:80"
+			"declaredAt": "src/document/document.ts:86"
 		},
 		{
 			"path": "doc.transaction",
@@ -1809,7 +1796,7 @@
 				"add or update or delete elements and commit them",
 				"group edits into one undo step"
 			],
-			"declaredAt": "src/document/document.ts:249",
+			"declaredAt": "src/document/document.ts:238",
 			"example": "await doc.transaction(async (tx) => {\n  await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a' } })\n}, { label: 'Add A' })"
 		},
 		{
@@ -1819,7 +1806,7 @@
 			"signature": "(documentId: string, file: File, attachedTo?: BlobAttachment[]) => Promise<string>",
 			"summary": "Add a blob owned by `documentId`. The binary lives in `blob_{documentId}`. Returns the generated blob id.",
 			"intents": ["store a binary file in the project", "add an attachment owned by a document"],
-			"declaredAt": "src/project/project.ts:1333"
+			"declaredAt": "src/project/project.ts:1340"
 		},
 		{
 			"path": "project.attachBlob",
@@ -1828,7 +1815,7 @@
 			"signature": "(blobId: string, ref: BlobAttachment) => Promise<void>",
 			"summary": "Reference an existing blob from an element of a document (optionally from one of its attributes) and tell other tabs.",
 			"intents": ["link a stored file to an element", "attach a blob to a record"],
-			"declaredAt": "src/project/project.ts:1408"
+			"declaredAt": "src/project/project.ts:1415"
 		},
 		{
 			"path": "project.close",
@@ -1864,7 +1851,7 @@
 			"signature": "(blobId: string, ref: { documentId: string; recordRef: string; }) => Promise<void>",
 			"summary": "Drop the reference from an element of a document to a blob; the blob itself stays stored.",
 			"intents": ["unlink a file from an element", "detach a blob from a record"],
-			"declaredAt": "src/project/project.ts:1420"
+			"declaredAt": "src/project/project.ts:1427"
 		},
 		{
 			"path": "project.export",
@@ -1892,7 +1879,7 @@
 				"save a blob to disk",
 				"read a blob with its file name"
 			],
-			"declaredAt": "src/project/project.ts:1369"
+			"declaredAt": "src/project/project.ts:1376"
 		},
 		{
 			"path": "project.getBlob",
@@ -1901,7 +1888,7 @@
 			"signature": "(blobId: string) => Promise<{ entry: BlobRecord; data: Blob; } | undefined>",
 			"summary": "Read a stored blob: its metadata entry and its binary data, or `undefined` when the id is unknown.",
 			"intents": ["read an attached file's content", "load a blob by id"],
-			"declaredAt": "src/project/project.ts:1359"
+			"declaredAt": "src/project/project.ts:1366"
 		},
 		{
 			"path": "project.getBlobsByDocument",
@@ -1910,7 +1897,7 @@
 			"signature": "(documentId: string) => Promise<BlobRecord[]>",
 			"summary": "The blobs referenced from a document (any of their attachments points into it).",
 			"intents": ["list the files attached to a document"],
-			"declaredAt": "src/project/project.ts:1381"
+			"declaredAt": "src/project/project.ts:1388"
 		},
 		{
 			"path": "project.getBlobsByRecord",
@@ -1919,7 +1906,7 @@
 			"signature": "(documentId: string, recordRef: string) => Promise<BlobRecord[]>",
 			"summary": "The blobs referenced from one element of a document.",
 			"intents": ["list the files attached to one element"],
-			"declaredAt": "src/project/project.ts:1390"
+			"declaredAt": "src/project/project.ts:1397"
 		},
 		{
 			"path": "project.getDatabaseInstance",
@@ -1928,7 +1915,7 @@
 			"signature": "() => ReturnType<GenericStore['getDatabaseInstance']>",
 			"summary": "Expose the store's own database object, for debugging: the Dexie instance on `local` (cast it: the type is the store's, `unknown` unless the Project's store type is given), `null` on `inMemory` and on a store with no such object.",
 			"intents": ["inspect the underlying database", "debug what the store holds"],
-			"declaredAt": "src/project/project.ts:1526"
+			"declaredAt": "src/project/project.ts:1533"
 		},
 		{
 			"path": "project.getDocument",
@@ -1946,7 +1933,7 @@
 			"signature": "(documentId: string) => GenericConfig | undefined",
 			"summary": "Get the dialecte config a document uses, or `undefined` for a document the project does not know.",
 			"intents": ["get the dialecte config of a document", "know which schema a document uses"],
-			"declaredAt": "src/project/project.ts:1235"
+			"declaredAt": "src/project/project.ts:1242"
 		},
 		{
 			"path": "project.getDocuments",
@@ -1967,7 +1954,7 @@
 				"check that a document imported in another tab can be opened",
 				"wait for a document from another realm"
 			],
-			"declaredAt": "src/project/project.ts:1222"
+			"declaredAt": "src/project/project.ts:1229"
 		},
 		{
 			"path": "project.getStandaloneBlobs",
@@ -1976,7 +1963,7 @@
 			"signature": "() => Promise<BlobRecord[]>",
 			"summary": "The blobs of the project that no document references (no attachment).",
 			"intents": ["list unattached files", "find orphan blobs to clean up"],
-			"declaredAt": "src/project/project.ts:1399"
+			"declaredAt": "src/project/project.ts:1406"
 		},
 		{
 			"path": "project.import",
@@ -2037,7 +2024,7 @@
 			"signature": "<Result>(queryFunction: (query: Query<GenericConfig> & QueryExtensions<MergedExtensions<GenericModules>>) => Promise<Result[]>) => Promise<Result[]>",
 			"summary": "Run a query function across all documents, collect and flatten results. Iterates documents sequentially; merges all non-empty arrays.",
 			"intents": ["collect results from every document", "run one query over all documents"],
-			"declaredAt": "src/project/project.ts:1468"
+			"declaredAt": "src/project/project.ts:1475"
 		},
 		{
 			"path": "project.queryFirst",
@@ -2049,7 +2036,7 @@
 				"find the first match across every document",
 				"search all documents of a project"
 			],
-			"declaredAt": "src/project/project.ts:1447"
+			"declaredAt": "src/project/project.ts:1454"
 		},
 		{
 			"path": "project.redo",
@@ -2058,7 +2045,7 @@
 			"signature": "(documentId: string) => Promise<void>",
 			"summary": "Re-apply the last undone transaction of a document and tell other tabs what it changed (the commit's changes). Does nothing, and tells nothing, when there is nothing to redo.",
 			"intents": ["redo an undone change to a document"],
-			"declaredAt": "src/project/project.ts:1291"
+			"declaredAt": "src/project/project.ts:1298"
 		},
 		{
 			"path": "project.removeBlob",
@@ -2067,7 +2054,7 @@
 			"signature": "(blobId: string) => Promise<void>",
 			"summary": "Delete a blob and its binary data from the project and tell other tabs. Does nothing when the id is unknown.",
 			"intents": ["delete a stored file", "remove a blob for good"],
-			"declaredAt": "src/project/project.ts:1432"
+			"declaredAt": "src/project/project.ts:1439"
 		},
 		{
 			"path": "project.removeDocument",
@@ -2085,7 +2072,7 @@
 			"signature": "(documentId: string) => Promise<void>",
 			"summary": "Revert the last committed transaction of a document and tell other tabs what it changed (the commit's inverse). Does nothing, and tells nothing, when there is nothing to undo.",
 			"intents": ["undo the last change to a document", "roll back a commit"],
-			"declaredAt": "src/project/project.ts:1249"
+			"declaredAt": "src/project/project.ts:1256"
 		},
 		{
 			"path": "tx.addChild",
