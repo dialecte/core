@@ -1,5 +1,7 @@
 export * from './assert-valid-xml'
 export * from './assert-xml'
+export * from './single-copy-guard/assert-single-copy-safe'
+export type * from './single-copy-guard/assert-single-copy-safe.types'
 export * from './config'
 export * from './constant'
 export * from './create-test-dialecte'
