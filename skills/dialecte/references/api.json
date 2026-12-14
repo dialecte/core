@@ -797,6 +797,16 @@
 			"declaredAt": "src/test/assert-xml/assert-xml.ts:49"
 		},
 		{
+			"path": "@dialecte/core/test.assertSingleCopySafe",
+			"root": "export",
+			"entry": "@dialecte/core/test",
+			"otherRoutes": [],
+			"signature": "(params: AssertSingleCopySafeParams) => void",
+			"summary": "Refuses source code a second copy of core would break, naming each file and line: a `Symbol(` call (not `Symbol.for(`), an `instanceof` of a core class the file imports (`classNames`, by name, alias or namespace), and a write to a prototype. Comments, strings and regular expression literals are not read. `allow` accepts a finding by file, rule and a substring of its line, with a reason; an entry with no reason, or matching nothing, is refused.",
+			"intents": ["refuse source code that a second copy of core would break"],
+			"declaredAt": "src/test/single-copy-guard/assert-single-copy-safe.ts:233"
+		},
+		{
 			"path": "@dialecte/core/test.assertUnexpectedElementQueries",
 			"root": "export",
 			"entry": "@dialecte/core/test",
