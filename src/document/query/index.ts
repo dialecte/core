@@ -1,4 +1,5 @@
 export { Query } from './main'
+export type { QueryParams, QueryReads } from './main.types'
 export { AnyQuery } from './any'
 export * from './validate'
 export * from './get'

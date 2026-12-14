@@ -11,7 +11,7 @@ import { Query, Transaction } from '@/document'
  * @intent list the names an extension module key cannot bind over
  */
 export function reservedModuleKeys(): ReadonlySet<string> {
-	const query = new Query(never(), never(), '')
+	const query = new Query({ store: never(), dialecteConfig: never(), documentId: '' })
 	const transaction = new Transaction({
 		store: never(),
 		dialecteConfig: never(),

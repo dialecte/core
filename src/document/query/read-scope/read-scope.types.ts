@@ -1,5 +1,6 @@
+import type { Query } from '../main'
 import type { Store, StoreVersion } from '@/store'
-import type { AnyRawRecord } from '@/types'
+import type { AnyDialecteConfig, AnyRawRecord } from '@/types'
 
 /**
  * What one public verb call has read, answered again to the calls nested in it: the records by id (an id the store
@@ -26,16 +27,14 @@ export type ReadScope = {
 }
 
 /**
- * What a Document attaches to each Query it builds so a verb call can open a scope: the document's read epoch and the
- * binding of the query extensions to a scoped query.
+ * Runs `call` on the query a read scope gives: the query itself when it runs in an open scope or opens none, else a
+ * scoped query of its Document, whose scope closes when `call` settles.
  *
- * @internal wiring of the query layer's read scope
+ * @internal the shape of `Query`'s private `readScoped`
  */
-export type ReadScopeWiring = {
-	readonly documentId: string
-	readonly epochOf: () => number
-	readonly bindQueryExtensions: (target: object) => Record<string, unknown>
-}
+export type ReadScoped<GenericConfig extends AnyDialecteConfig> = <GenericResult>(
+	call: (query: Query<GenericConfig>) => GenericResult,
+) => GenericResult
 
 /** A store that answers versioned reads (`Store.readVersioned` present). */
 export type VersionedStore = Store & Required<Pick<Store, 'readVersioned'>>

@@ -101,6 +101,6 @@ describe('the kind of a query and of a transaction', () => {
 		expect({
 			kind: (argument as { kind?: unknown }).kind,
 			scopedChild: Object.getPrototypeOf(argument) === topQuery,
-		}).toEqual({ kind: 'query', scopedChild: true })
+		}).toEqual({ kind: 'query', scopedChild: false })
 	})
 })

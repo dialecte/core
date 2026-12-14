@@ -16,7 +16,7 @@ import type { AnyDialecteConfig, AnyRawRecord } from '@/types'
 /** One versioned read the store answered: its member and its first argument. */
 export type VersionedReadLog = { member: string; first: unknown }[]
 
-/** The query a probe verb is given: the reads it calls, untyped. */
+/** The query a probe verb is given (a scoped query of its Document inside a call): the reads it calls, untyped. */
 type ProbeQuery = {
 	getRecord: (ref: unknown) => Promise<AnyRawRecord | undefined>
 	getRecords: (refs: unknown[]) => Promise<(AnyRawRecord | undefined)[]>
