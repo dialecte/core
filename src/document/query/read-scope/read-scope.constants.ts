@@ -11,8 +11,9 @@ export const STORE_READ_TALLY: Record<VersionedReadMember, StoreReadMember> = {
 }
 
 /**
- * The public read methods of `Query` that open a read scope when called on a query that has none: every method whose
- * reads go through the store. `getDocumentInfo` reads the registry, not the document's records.
+ * The public read methods of `Query` that run through its `readScoped`, so a call on a query that has no open scope
+ * asks its Document for one: every method whose reads go through the store. `getDocumentInfo` reads the registry,
+ * not the document's records.
  */
 export const SCOPED_QUERY_METHODS = [
 	'getRoot',
@@ -41,9 +42,3 @@ export const READ_SCOPE_VOIDING_MESSAGES: ReadonlySet<string> = new Set([
 	'document-removed',
 	'document-imported',
 ])
-
-/** Where a query a Document built carries its read-scope wiring (inherited by each scoped child of it). */
-export const READ_SCOPE_WIRING_KEY = Symbol('dialecte.readScopeWiring')
-
-/** Where a scoped child carries the scope it runs in. */
-export const READ_SCOPE_KEY = Symbol('dialecte.readScope')

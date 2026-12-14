@@ -78,7 +78,7 @@ export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<
 	constructor(params: TransactionParams<GenericConfig>) {
 		const { store, dialecteConfig, documentId, documentActivity, hooks, perf, signalStateChange } =
 			params
-		super(store, dialecteConfig, documentId, perf ?? NOOP_PERF)
+		super({ store, dialecteConfig, documentId, perf: perf ?? NOOP_PERF, reads: { kind: 'none' } })
 		this.documentActivity = documentActivity
 		this.hooks = hooks
 		this.readEpoch = params.readEpoch

@@ -19,5 +19,5 @@ export async function answerUncached<
 	read: (query: Query<GenericConfig>) => Promise<GenericAnswer>
 }): Promise<GenericAnswer> {
 	const { store, config, documentId, read } = params
-	return read(new Query<GenericConfig>(store, config, documentId))
+	return read(new Query<GenericConfig>({ store, dialecteConfig: config, documentId }))
 }

@@ -12,8 +12,15 @@ const customId = CUSTOM_RECORD_ID_ATTRIBUTE
  * - getDocumentInfo: returns document metadata, no element typing involved
  * - getStagedOperations / clearStagedOperations / clearRecordCache: internal lifecycle
  * - getOperations / context: protected, not public API
+ * - readScoped: private, how a verb asks its Document for a scoped query
  */
-const QUERY_EXCLUDED = new Set(['getRoot', 'getDocumentInfo', 'getOperations', 'constructor'])
+const QUERY_EXCLUDED = new Set([
+	'getRoot',
+	'getDocumentInfo',
+	'getOperations',
+	'readScoped',
+	'constructor',
+])
 
 const TRANSACTION_EXCLUDED = new Set([
 	'getStagedOperations',

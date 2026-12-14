@@ -1,7 +1,7 @@
-import { bindExtensions } from './bind-extensions'
+import { bindModules } from './bind-modules'
 import { mergeRegistry } from './extend/merge-registry'
 import { Query } from './query'
-import { attachReadScopeWiring } from './query/read-scope/run-in-read-scope'
+import { openScope } from './query/read-scope/read-scoped'
 import { Transaction } from './transaction'
 import { summarizeOperations } from './transaction/commit/summarize-operations'
 
@@ -9,7 +9,8 @@ import { createDialecteError, throwDialecteError, toDialecteError } from '@/erro
 import { newCallId } from '@/store/json-values'
 import { ignoreReadFailure, isConnectionLost, wasNotApplied } from '@/store/lost-write'
 
-import type { ReadScopeWiring, VersionedStore } from './query/read-scope/read-scope.types'
+import type { QueryReads } from './query'
+import type { VersionedStore } from './query/read-scope/read-scope.types'
 import type { PreparedTransaction, DocumentRuntime, DocumentState } from './types'
 import type {
 	AllExtensions,
@@ -33,8 +34,8 @@ import type { AnyDialecteConfig, DialecteHooks, HookReports } from '@/types'
  * Single observable state: doc.state — loading, error, progress, history.
  * Transaction mutates this state directly (no separate transaction state).
  *
- * Subclass in a dialecte to override createQuery() / createTransaction()
- * and return domain-specific subclasses.
+ * The Document builds every Query and Transaction it hands out, its extension modules bound to each; a dialecte adds
+ * its verbs as extension modules.
  */
 export class Document<
 	GenericConfig extends AnyDialecteConfig,
@@ -101,8 +102,8 @@ export class Document<
 	 */
 	private voidReadScopes: () => void
 
-	/** What each Query this Document builds carries to open read scopes. */
-	private readScopeWiring: ReadScopeWiring
+	/** The document's read epoch (provided by the owning Project): each read scope and transaction read cache follows it. */
+	private readonly readEpoch: () => number
 
 	/** What the owning Project handed this Document, kept so `extend` builds a view of the same document. */
 	private readonly projectWiring: ConstructorParameters<typeof Document>[5]
@@ -144,12 +145,7 @@ export class Document<
 		this.signalStateChange = project.signalStateChange
 		this.startWrite = project.startWrite
 		this.voidReadScopes = project.voidReadScopes
-		this.readScopeWiring = {
-			documentId,
-			epochOf: project.readEpoch,
-			bindQueryExtensions: (target) =>
-				bindExtensions(this.extensionsRegistry?.query, target) as Record<string, unknown>,
-		}
+		this.readEpoch = project.readEpoch
 	}
 
 	/**
@@ -177,21 +173,54 @@ export class Document<
 
 	//== Query access (read-only, no mutations exposed)
 
-	private withQueryExtensions(
-		query: Query<GenericConfig>,
-	): Query<GenericConfig> & QueryExtensions<GenericExtension> {
-		const bound = bindExtensions(this.extensionsRegistry?.query, query)
+	/** A Query of this document whose verbs get their read scope by `reads`, the registry's query modules bound to it. */
+	private buildQuery(params: {
+		reads: QueryReads<GenericConfig>
+	}): Query<GenericConfig> & QueryExtensions<GenericExtension> {
+		const query = new Query({
+			store: this.store,
+			dialecteConfig: this.config,
+			documentId: this.documentId,
+			perf: this.perf,
+			reads: params.reads,
+		})
+		const bound = bindModules({ modules: this.extensionsRegistry?.query, target: query })
 		return Object.assign(query, bound) as Query<GenericConfig> & QueryExtensions<GenericExtension>
 	}
 
-	private withAllExtensions(
-		tx: Transaction<GenericConfig>,
-	): Transaction<GenericConfig> & AllExtensions<GenericExtension> {
-		const queryBound = bindExtensions(this.extensionsRegistry?.query, tx)
-		const txBound = bindExtensions(this.extensionsRegistry?.transaction, tx)
-		// Deep-merge per group so that a module with both query and transaction
-		// methods does not have its query methods overwritten
-		// by the transaction group when Object.assign processes the same key.
+	/** A query whose read scope is open: every call made on it shares the scope until the call that opened it settles. */
+	private scopedQuery(): Query<GenericConfig> {
+		const scope = openScope({ documentId: this.documentId, epochOf: this.readEpoch })
+		return this.buildQuery({ reads: { kind: 'scoped', scope, open: () => this.scopedQuery() } })
+	}
+
+	get query(): Query<GenericConfig> & QueryExtensions<GenericExtension> {
+		// a read scope serves only answers it can date: a store without versioned reads gets none
+		if (typeof (this.store as Partial<VersionedStore>).readVersioned === 'function') {
+			return this.buildQuery({ reads: { kind: 'opens', open: () => this.scopedQuery() } })
+		}
+		return this.buildQuery({ reads: { kind: 'none' } })
+	}
+
+	//== Transaction scope
+
+	/**
+	 * A Transaction of this document, its cache following the document's read epoch, both groups of the registry bound
+	 * to it. A module with both groups gets its query and transaction functions merged under its key.
+	 */
+	private makeTransaction(): Transaction<GenericConfig> & AllExtensions<GenericExtension> {
+		const tx = new Transaction({
+			store: this.store,
+			dialecteConfig: this.config,
+			documentId: this.documentId,
+			documentActivity: this.state,
+			hooks: this.hooks,
+			perf: this.perf,
+			signalStateChange: this.signalStateChange,
+			readEpoch: this.readEpoch,
+		})
+		const queryBound = bindModules({ modules: this.extensionsRegistry?.query, target: tx })
+		const txBound = bindModules({ modules: this.extensionsRegistry?.transaction, target: tx })
 		const merged: Record<string, Record<string, unknown>> = {}
 
 		for (const [k, v] of Object.entries(queryBound as Record<string, object>))
@@ -201,41 +230,6 @@ export class Document<
 			merged[k] = { ...merged[k], ...v }
 
 		return Object.assign(tx, merged) as Transaction<GenericConfig> & AllExtensions<GenericExtension>
-	}
-
-	/**
-	 * Override in dialecte subclass to return a domain-specific Query.
-	 */
-	protected createQuery(): Query<GenericConfig> {
-		return new Query(this.store, this.config, this.documentId, this.perf)
-	}
-
-	get query(): Query<GenericConfig> & QueryExtensions<GenericExtension> {
-		const query = this.withQueryExtensions(this.createQuery())
-		// a read scope serves only answers it can date: a store without versioned reads gets none
-		if (typeof (this.store as Partial<VersionedStore>).readVersioned === 'function') {
-			attachReadScopeWiring({ query, wiring: this.readScopeWiring })
-		}
-		return query
-	}
-
-	//== Transaction scope
-
-	/**
-	 * Override in dialecte subclass to return a domain-specific Transaction. The override receives the document's
-	 * read epoch and passes it on to the Transaction it builds, so the transaction follows it.
-	 */
-	protected createTransaction(params: { readEpoch: () => number }): Transaction<GenericConfig> {
-		return new Transaction({
-			store: this.store,
-			dialecteConfig: this.config,
-			documentId: this.documentId,
-			documentActivity: this.state,
-			hooks: this.hooks,
-			perf: this.perf,
-			signalStateChange: this.signalStateChange,
-			readEpoch: params.readEpoch,
-		})
 	}
 
 	/**
@@ -269,9 +263,7 @@ export class Document<
 			this.state.error = null
 			this.signalStateChange(false)
 
-			const transaction = this.withAllExtensions(
-				this.createTransaction({ readEpoch: this.readScopeWiring.epochOf }),
-			)
+			const transaction = this.makeTransaction()
 			tx = transaction
 			const result = await fn(transaction)
 
@@ -366,11 +358,11 @@ export class Document<
 		this.state.loading = true
 		this.state.error = null
 
-		const tx = this.createTransaction({ readEpoch: this.readScopeWiring.epochOf })
+		const tx = this.makeTransaction()
 		let reports: HookReports
 
 		try {
-			await fn(this.withAllExtensions(tx))
+			await fn(tx)
 			reports = await tx.finishStaging({ reporting: options?.reports ?? false })
 		} catch (error) {
 			this.runtime.activeTransactions--
@@ -394,7 +386,7 @@ export class Document<
 			operations,
 			summary,
 
-			// `tx` was extension-bound in place by withAllExtensions above and is
+			// `tx` was extension-bound in place by makeTransaction above and is
 			// alive in this closure. Exposed as Query (+ query extensions) so only
 			// reads are visible.
 			query: tx as unknown as Query<GenericConfig> & QueryExtensions<GenericExtension>,

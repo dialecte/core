@@ -23,8 +23,7 @@ import {
 	getChildren,
 	getChildrenOfEach,
 } from './get/record'
-import { SCOPED_QUERY_METHODS } from './read-scope/read-scope.constants'
-import { openReadScopeOf, scopeReadMethods } from './read-scope/run-in-read-scope'
+import { closeWhenSettled } from './read-scope/read-scoped'
 import { getSnapshot } from './snapshot'
 import { ValidateQuery } from './validate'
 
@@ -41,6 +40,7 @@ import type {
 	FindDescendantsReturn,
 } from './find'
 import type { GetTreeParams } from './get'
+import type { QueryParams, QueryReads } from './main.types'
 import type { GetSnapshotOptions, SnapshotResult } from './snapshot'
 import type { Ref, RefOrRecord } from '@/document'
 import type { Perf } from '@/perf'
@@ -71,7 +71,7 @@ import type { AttributeDefaults } from '@/utils'
  * Transaction extends this to overlay staged ops.
  * Document exposes this via doc.query for direct store reads.
  *
- * Subclass in a dialecte (e.g. SclQuery) to add domain-specific queries.
+ * A dialecte adds its own verbs as an extension module, bound to each query the Document builds.
  */
 export class Query<GenericConfig extends AnyDialecteConfig> {
 	protected store: Store
@@ -86,16 +86,16 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	 */
 	readonly kind: 'query' | 'transaction' = 'query'
 
-	constructor(
-		store: Store,
-		dialecteConfig: GenericConfig,
-		documentId: string,
-		perf: Perf = NOOP_PERF,
-	) {
+	/** How this query's verbs get a read scope. */
+	private readonly reads: QueryReads<GenericConfig>
+
+	constructor(params: QueryParams<GenericConfig>) {
+		const { store, dialecteConfig, documentId, perf = NOOP_PERF, reads = { kind: 'none' } } = params
 		this.store = store
 		this.dialecteConfig = dialecteConfig
 		this.documentId = documentId
 		this._perf = perf
+		this.reads = reads
 	}
 
 	/** Dev-only perf helper (real when `dev.perf` is on, else a frozen no-op). */
@@ -109,22 +109,14 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	// store as before; called inside one (on its scoped query) they read through that call's scope.
 
 	get any(): AnyQuery<GenericConfig> {
-		// built per instance: a scoped child of this query reads through its own scope
-		if (!Object.hasOwn(this, '_any') || !this._any) {
-			this._any = new AnyQuery(() => this.context, this.dialecteConfig)
-		}
-		return this._any
+		return (this._any ??= new AnyQuery(() => this.context, this.dialecteConfig))
 	}
 
 	//== Validation namespace
 
 	/** What the schema says of values, on the state this query sees (a transaction's staged writes included): `validate.value(...)`. */
 	get validate(): ValidateQuery<GenericConfig> {
-		// built per instance: a scoped child of this query reads through its own scope
-		if (!Object.hasOwn(this, '_validate') || !this._validate) {
-			this._validate = new ValidateQuery(() => this.context, this.dialecteConfig)
-		}
-		return this._validate
+		return (this._validate ??= new ValidateQuery(() => this.context, this.dialecteConfig))
 	}
 
 	//== Context
@@ -138,14 +130,14 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	}
 
 	/**
-	 * Read-only context passed to record FP functions.
-	 * Expose as `protected` so dialecte subclasses (e.g. SclQuery) can call
-	 * the same FP functions for domain-specific queries.
+	 * Read-only context passed to record FP functions: the read scope this query runs in while it is open.
+	 * `protected` so a subclass calls the same FP functions.
 	 */
 	protected get context(): Context<GenericConfig> {
+		const { reads } = this
 		return {
 			kind: 'query',
-			readScope: openReadScopeOf(this),
+			readScope: reads.kind === 'scoped' && !reads.scope.closed ? reads.scope : undefined,
 			store: this.store,
 			dialecteConfig: this.dialecteConfig,
 			documentId: this.documentId,
@@ -154,6 +146,30 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 			progress: NOOP_PROGRESS_REPORTER,
 			perf: this.perf,
 		}
+	}
+
+	//== Read scope
+
+	/**
+	 * Run `call` on the query this one's read scope gives: itself when it runs in an open scope or opens none; else a
+	 * new scoped query of its Document (`reads.open()`), whose scope every call nested in `call` shares and which
+	 * closes when `call` settles, whether it answers, throws or rejects.
+	 */
+	private readScoped<GenericResult>(
+		call: (query: Query<GenericConfig>) => GenericResult,
+	): GenericResult {
+		const { reads } = this
+		if (reads.kind === 'none') return call(this)
+		if (reads.kind === 'scoped' && !reads.scope.closed) return call(this)
+
+		const scoped = reads.open()
+		const opened = scoped.reads
+		return closeWhenSettled({
+			run: () => call(scoped),
+			close: function closeScope() {
+				if (opened.kind === 'scoped') opened.scope.closed = true
+			},
+		})
 	}
 
 	//== Document lookup
@@ -195,19 +211,21 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	 * ```
 	 */
 	async getRoot(): Promise<TrackedRecord<GenericConfig, RootElementOf<GenericConfig>>> {
-		const root = await getRecord({
-			context: this.context,
-			ref: { tagName: this.dialecteConfig.rootElementName } as Ref<
-				GenericConfig,
-				RootElementOf<GenericConfig>
-			>,
-		})
+		return this.readScoped(async (query) => {
+			const root = await getRecord({
+				context: query.context,
+				ref: { tagName: this.dialecteConfig.rootElementName } as Ref<
+					GenericConfig,
+					RootElementOf<GenericConfig>
+				>,
+			})
 
-		invariant(root, {
-			key: 'ROOT_NOT_FOUND',
-			detail: `Expected tag name: ${this.dialecteConfig.rootElementName}`,
+			invariant(root, {
+				key: 'ROOT_NOT_FOUND',
+				detail: `Expected tag name: ${this.dialecteConfig.rootElementName}`,
+			})
+			return root
 		})
-		return root
 	}
 
 	/**
@@ -226,7 +244,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	async getRecord<GenericElement extends ElementsOf<GenericConfig>>(
 		refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined,
 	): Promise<TrackedRecord<GenericConfig, GenericElement> | undefined> {
-		return getRecord({ context: this.context, ref: toRef(refOrRecord) })
+		return this.readScoped((query) =>
+			getRecord({ context: query.context, ref: toRef(refOrRecord) }),
+		)
 	}
 
 	/**
@@ -247,7 +267,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	async getDefinition<GenericElement extends ElementsOf<GenericConfig>>(
 		refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined,
 	): Promise<ResolvedDefinition | undefined> {
-		return getDefinition({ context: this.context, ref: toRef(refOrRecord) })
+		return this.readScoped((query) =>
+			getDefinition({ context: query.context, ref: toRef(refOrRecord) }),
+		)
 	}
 
 	/**
@@ -267,7 +289,7 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		refsOrRecords: (RefOrRecord<GenericConfig, GenericElement> | undefined)[],
 	): Promise<(TrackedRecord<GenericConfig, GenericElement> | undefined)[]> {
 		const refs = refsOrRecords.map((record) => toRef(record))
-		return getRecords({ context: this.context, refs })
+		return this.readScoped((query) => getRecords({ context: query.context, refs }))
 	}
 
 	/**
@@ -295,7 +317,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		tagName: GenericChildElement,
 	): Promise<TrackedRecord<GenericConfig, GenericChildElement> | undefined> {
 		if (!refOrRecord) return undefined
-		return getChild({ context: this.context, ref: toRef(refOrRecord), tagName })
+		return this.readScoped((query) =>
+			getChild({ context: query.context, ref: toRef(refOrRecord), tagName }),
+		)
 	}
 
 	/**
@@ -323,7 +347,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		tagName: GenericChildElement,
 	): Promise<TrackedRecord<GenericConfig, GenericChildElement>[]> {
 		if (!refOrRecord) return []
-		return getChildren({ context: this.context, ref: toRef(refOrRecord), tagName })
+		return this.readScoped((query) =>
+			getChildren({ context: query.context, ref: toRef(refOrRecord), tagName }),
+		)
 	}
 
 	/**
@@ -349,7 +375,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		refsOrRecords: ReadonlyArray<RefOrRecord<GenericConfig, GenericElement>>,
 		params: { tagName: GenericChildElement },
 	): Promise<TrackedRecord<GenericConfig, GenericChildElement>[][]> {
-		return getChildrenOfEach({ context: this.context, refsOrRecords, tagName: params.tagName })
+		return this.readScoped((query) =>
+			getChildrenOfEach({ context: query.context, refsOrRecords, tagName: params.tagName }),
+		)
 	}
 
 	/**
@@ -369,7 +397,7 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	async getRecordsByTagName<GenericElement extends ElementsOf<GenericConfig>>(
 		tagName: GenericElement,
 	): Promise<TrackedRecord<GenericConfig, GenericElement>[]> {
-		return getRecordsByTagName({ context: this.context, tagName })
+		return this.readScoped((query) => getRecordsByTagName({ context: query.context, tagName }))
 	}
 
 	/**
@@ -427,24 +455,15 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		options?: FindDescendantsParams<GenericConfig, GenericElement, GenericCollect>,
 	): Promise<unknown> {
 		const ref = toRef(refOrRecord)
-		if (!options) {
-			const collectAll = (this.dialecteConfig.descendants[ref.tagName] ??
-				[]) as unknown as GenericCollect
-			return findDescendants({
-				context: this.context,
-				ref,
-				options: { collect: collectAll } as FindDescendantsParams<
-					GenericConfig,
-					GenericElement,
-					GenericCollect
-				>,
-			})
-		}
-		return findDescendants({
-			context: this.context,
-			ref,
-			options,
-		})
+		// no options: collect every descendant tag name the definition lists
+		const given =
+			options ??
+			({
+				collect: (this.dialecteConfig.descendants[ref.tagName] ?? []) as unknown as GenericCollect,
+			} as FindDescendantsParams<GenericConfig, GenericElement, GenericCollect>)
+		return this.readScoped((query) =>
+			findDescendants({ context: query.context, ref, options: given }),
+		)
 	}
 
 	/**
@@ -469,11 +488,13 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		refsOrRecords: ReadonlyArray<RefOrRecord<GenericConfig, GenericElement>>,
 		options: FindDescendantsParams<GenericConfig, GenericElement, GenericCollect>,
 	): Promise<FindDescendantsReturn<GenericConfig, GenericElement, GenericCollect>[]> {
-		return findDescendantsOfEach<GenericConfig, GenericElement, GenericCollect>({
-			context: this.context,
-			refsOrRecords,
-			options,
-		})
+		return this.readScoped((query) =>
+			findDescendantsOfEach<GenericConfig, GenericElement, GenericCollect>({
+				context: query.context,
+				refsOrRecords,
+				options,
+			}),
+		)
 	}
 
 	/**
@@ -498,7 +519,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		options?: FindAncestorsOptions<GenericConfig>,
 	): Promise<TrackedRecord<GenericConfig, ElementsOf<GenericConfig>>[]> {
 		if (!refOrRecord) return []
-		return findAncestors({ context: this.context, ref: toRef(refOrRecord), options })
+		return this.readScoped((query) =>
+			findAncestors({ context: query.context, ref: toRef(refOrRecord), options }),
+		)
 	}
 
 	/**
@@ -523,7 +546,9 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		refsOrRecords: ReadonlyArray<RefOrRecord<GenericConfig, GenericElement>>,
 		options?: FindAncestorsOptions<GenericConfig>,
 	): Promise<TrackedRecord<GenericConfig, ElementsOf<GenericConfig>>[][]> {
-		return findAncestorsOfEach({ context: this.context, refsOrRecords, options })
+		return this.readScoped((query) =>
+			findAncestorsOfEach({ context: query.context, refsOrRecords, options }),
+		)
 	}
 
 	/**
@@ -549,12 +574,14 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined,
 		options?: GetTreeParams<GenericConfig, GenericElement>,
 	): Promise<TreeRecord<GenericConfig, GenericElement> | undefined> {
-		return getTree({
-			context: this.context,
-			ref: toRef(refOrRecord),
-			options,
-			dialecteConfig: this.dialecteConfig,
-		})
+		return this.readScoped((query) =>
+			getTree({
+				context: query.context,
+				ref: toRef(refOrRecord),
+				options,
+				dialecteConfig: this.dialecteConfig,
+			}),
+		)
 	}
 
 	/**
@@ -585,7 +612,7 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 	async getSnapshot<GenericElement extends ElementsOf<GenericConfig>>(
 		options?: GetSnapshotOptions<GenericConfig, GenericElement>,
 	): Promise<AnyTreeRecord | string | SnapshotResult> {
-		return getSnapshot({ context: this.context, options })
+		return this.readScoped((query) => getSnapshot({ context: query.context, options }))
 	}
 
 	//== Attribute queries
@@ -638,9 +665,11 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		},
 	): Promise<GenericAttribute | undefined | GenericAttribute['value'] | ''> {
 		const { fullObject } = params
-		if (fullObject)
-			return getAttributeFullObject({ context: this.context, ref: refOrRecord, ...params })
-		return getAttribute({ context: this.context, ref: refOrRecord, ...params })
+		return this.readScoped((query) =>
+			fullObject
+				? getAttributeFullObject({ context: query.context, ref: refOrRecord, ...params })
+				: getAttribute({ context: query.context, ref: refOrRecord, ...params }),
+		)
 	}
 
 	/**
@@ -708,9 +737,11 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		params?: { namespace?: string; fullObject?: boolean; defaults?: AttributeDefaults },
 	): Promise<Record<string, string> | FullAttributeObjectOf<GenericConfig, GenericElement>[]> {
 		const { fullObject } = params || {}
-		if (fullObject)
-			return getAttributesFullObject({ context: this.context, ref: refOrRecord, ...params })
-		return getAttributes({ context: this.context, ref: refOrRecord, ...params })
+		return this.readScoped((query) =>
+			fullObject
+				? getAttributesFullObject({ context: query.context, ref: refOrRecord, ...params })
+				: getAttributes({ context: query.context, ref: refOrRecord, ...params }),
+		)
 	}
 
 	//== Find queries
@@ -738,9 +769,6 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 		tagName: GenericElement
 		attributes: FilterAttributes<GenericConfig, GenericElement>
 	}): Promise<TrackedRecord<GenericConfig, GenericElement>[]> {
-		return findByAttributes({ context: this.context, ...params })
+		return this.readScoped((query) => findByAttributes({ context: query.context, ...params }))
 	}
 }
-
-// Each public read verb runs in a read scope: the store reads nested in one call are answered once.
-scopeReadMethods({ prototype: Query.prototype, names: SCOPED_QUERY_METHODS })

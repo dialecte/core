@@ -114,4 +114,25 @@ describe('transaction read cache - the epoch a transaction is made with', () => 
 		const asked = callsSince({ calls, before })
 		expect(asked.getByAttributes + asked.getByTagNameInDocument).toBeGreaterThan(0)
 	})
+
+	it('a transaction made without a readEpoch → follows none, its cache is kept', async () => {
+		const { project, document, store, calls } = await openCountedProject({
+			sourceXml: tenLeavesXml,
+		})
+		projects.push(project)
+		const tx = new Transaction({
+			store,
+			dialecteConfig: TEST_DIALECTE_CONFIG,
+			documentId: document.documentId,
+			documentActivity: document.state,
+		})
+		await tx.getRecordsByTagName('BBBB_2')
+		const before = { ...calls }
+		await tx.getRecordsByTagName('BBBB_2')
+		expect(callsSince({ calls, before })).toEqual({
+			getByAttributes: 0,
+			getByTagNameInDocument: 0,
+			count: 0,
+		})
+	})
 })

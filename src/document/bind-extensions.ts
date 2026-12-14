@@ -1,5 +1,4 @@
-import { runInReadScope } from './query/read-scope/run-in-read-scope'
-
+import type { BoundModuleGroup } from './bind-modules.types'
 import type {
 	BoundExtensionMap,
 	ExtensionMap,
@@ -9,16 +8,14 @@ import type {
 
 /**
  * The extension map bound to an instance (a Query or a Transaction): same shape, each function called with the
- * instance.
- * Each function in the map gets `instance` prepended as its first argument,
- * so the public API signature has that argument stripped.
+ * instance as its first argument, so the public API signature has that argument stripped.
  *
  * Groups may be nested to arbitrary depth: a value is either an extension
  * function (a leaf, bound to the instance) or a nested group (recursed into).
  * So `{ a: { aa: { getItems } } }` yields `instance.a.aa.getItems`.
  *
- * Each bound function runs in a read scope (`runInReadScope`): on a query a Document wired, a verb called outside a
- * scope opens one that every call nested in it shares; elsewhere it runs on `instance` as it is.
+ * It opens no read scope: on a query of a Document, each read a bound function makes runs in its own scope. A
+ * Document binds its modules itself, each call sharing one scope; this function is not what it uses.
  *
  * Returns an object mirroring the map's shape with each function bound.
  *
@@ -35,20 +32,14 @@ export function bindExtensions<
 	return bindGroup(extensionMap, instance) as BoundExtensionMap<GenericExtensionsMap>
 }
 
-type UnknownGroup = { [key: string]: ((...args: unknown[]) => unknown) | UnknownGroup }
-
-function bindGroup(group: Record<string, unknown>, instance: unknown): UnknownGroup {
-	const bound: UnknownGroup = {}
+function bindGroup(group: Record<string, unknown>, instance: unknown): BoundModuleGroup {
+	const bound: BoundModuleGroup = {}
 
 	for (const key of Object.keys(group)) {
 		const value = group[key]
 		bound[key] =
 			typeof value === 'function'
-				? (...args: unknown[]) =>
-						runInReadScope({
-							instance: instance as object,
-							call: (target) => (value as (...a: unknown[]) => unknown)(target, ...args),
-						})
+				? (...args: unknown[]) => (value as (...a: unknown[]) => unknown)(instance, ...args)
 				: bindGroup(value as Record<string, unknown>, instance)
 	}
 
