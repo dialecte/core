@@ -1,28 +1,9 @@
-import {
-	inMemoryTestStore,
-	openScopedProject,
-	type VersionedReadLog,
-	versionedStore,
-} from '../query/read-scope/read-scope.fixtures'
+import { openExtendProject, settle } from './extend.fixtures.constants'
 import { COUNTING_MODULES } from './extend.test-modules.constants'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { toDialecteError } from '@/errors'
-import { XMLNS_DEFAULT_NAMESPACE } from '@/test'
-
-/** A document of two `A` elements, `one` and `two`, each without `AA_1`. */
-const GUARD_SOURCE_XML = /* xml */ `<Root ${XMLNS_DEFAULT_NAMESPACE}><A aA="one"/><A aA="two"/></Root>`
-
-/** Settles a write: its error, or nothing when it went through. */
-async function settle(write: () => Promise<unknown>): Promise<unknown> {
-	try {
-		await write()
-		return undefined
-	} catch (thrown) {
-		return thrown
-	}
-}
 
 // A view made by `document.extend(modules)` shares the transaction guard of the Document it comes from.
 describe('a Document and its extended view - one transaction at a time', () => {
@@ -34,11 +15,7 @@ describe('a Document and its extended view - one transaction at a time', () => {
 	})
 
 	async function open() {
-		const log: VersionedReadLog = []
-		const store = versionedStore({ store: inMemoryTestStore({ name: crypto.randomUUID() }), log })
-		const opened = await openScopedProject({ store, log, sourceXml: GUARD_SOURCE_XML })
-		projects.push(opened.project)
-		return opened
+		return openExtendProject({ projects })
 	}
 
 	it('a transaction on the view while one runs on the base → CONCURRENT_TRANSACTION', async () => {

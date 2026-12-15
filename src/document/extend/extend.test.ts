@@ -1,10 +1,5 @@
-import {
-	inMemoryTestStore,
-	PROBE_EXTENSIONS,
-	openScopedProject,
-	type VersionedReadLog,
-	versionedStore,
-} from '../query/read-scope/read-scope.fixtures'
+import { PROBE_EXTENSIONS } from '../query/read-scope/read-scope.fixtures'
+import { openExtendProject, settle } from './extend.fixtures.constants'
 import {
 	COUNTING_MODULES,
 	PROBE_NEW_METHOD_MODULES,
@@ -16,22 +11,8 @@ import { modulesKeyed, thrownBy } from './reserved-keys.test-modules.constants'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { toDialecteError } from '@/errors'
-import { XMLNS_DEFAULT_NAMESPACE } from '@/test'
 
 import type { CountingQuery, CountingTransaction } from './extend.test-modules.types'
-
-/** A document of two `A` elements, `one` and `two`, each without `AA_1`. */
-const EXTEND_SOURCE_XML = /* xml */ `<Root ${XMLNS_DEFAULT_NAMESPACE}><A aA="one"/><A aA="two"/></Root>`
-
-/** Settles a write: its error, or nothing when it went through. */
-async function settle(write: () => Promise<unknown>): Promise<unknown> {
-	try {
-		await write()
-		return undefined
-	} catch (thrown) {
-		return thrown
-	}
-}
 
 // `document.extend(modules)` answers a view of the same document with the modules bound; the Document it is called on
 // is not changed.
@@ -44,11 +25,7 @@ describe('a Document extended with modules', () => {
 	})
 
 	async function open() {
-		const log: VersionedReadLog = []
-		const store = versionedStore({ store: inMemoryTestStore({ name: crypto.randomUUID() }), log })
-		const opened = await openScopedProject({ store, log, sourceXml: EXTEND_SOURCE_XML })
-		projects.push(opened.project)
-		return opened
+		return openExtendProject({ projects })
 	}
 
 	it('a transaction of the extended view → tx.<module> holds its query and transaction groups', async () => {
@@ -136,11 +113,7 @@ describe('a Document extended with a module keyed as a member', () => {
 	})
 
 	async function open() {
-		const log: VersionedReadLog = []
-		const store = versionedStore({ store: inMemoryTestStore({ name: crypto.randomUUID() }), log })
-		const opened = await openScopedProject({ store, log, sourceXml: EXTEND_SOURCE_XML })
-		projects.push(opened.project)
-		return opened
+		return openExtendProject({ projects })
 	}
 
 	it('a module keyed getRecord handed to extend → EXTENSION_NAME_RESERVED, no view made', async () => {

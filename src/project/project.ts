@@ -1170,36 +1170,43 @@ export class Project<
 		const config = this.configs[documentState.record.configKey]
 		// the Document belongs to this open: once it closed, what it tells reaches no later open
 		const opened = this.opens
-		return new Document(store, config, documentId, this.mergedExtensions, this.hooks, {
-			// Shared with project state: every Document instance for this
-			// documentId mutates the same entry the Project (and its channel
-			// fold) maintains.
-			state: documentState,
-			channelName: this.channelName,
-			broadcast: (message) => {
-				if (this.isCurrentOpen({ opened })) this.broadcast(message)
-			},
-			// Lets a local commit refresh canUndo/canRedo on the shared entry
-			// synchronously, without a channel round-trip.
-			refreshHistoryStatus: async () => {
-				if (this.isCurrentOpen({ opened })) await this.refreshHistoryStatus(documentId)
-			},
-			perf: this.perf,
-			subscribeState: (callback) =>
-				this.isCurrentOpen({ opened })
-					? this.subscribeState(documentId, callback)
-					: unsubscribeNothing,
-			signalStateChange: (terminal) => {
-				if (this.isCurrentOpen({ opened })) this.signalStateChange(documentId, terminal)
-			},
-			readEpoch: () => this.readEpochOf(documentId),
-			voidReadScopes: () => this.voidReadScopes(documentId),
-			// a commit of this open is waited for by its close; one of an open that closed writes to its closed store
-			startWrite: () => {
-				if (!this.isCurrentOpen({ opened })) return endNothing
-				// refused while this open closes, as the Project's own writes are
-				this.refuseClosedOpen({ opened })
-				return this.startCountedWrite()
+		return new Document({
+			store,
+			config,
+			documentId,
+			extensions: this.mergedExtensions,
+			hooks: this.hooks,
+			project: {
+				// Shared with project state: every Document instance for this
+				// documentId mutates the same entry the Project (and its channel
+				// fold) maintains.
+				state: documentState,
+				channelName: this.channelName,
+				broadcast: (message) => {
+					if (this.isCurrentOpen({ opened })) this.broadcast(message)
+				},
+				// Lets a local commit refresh canUndo/canRedo on the shared entry
+				// synchronously, without a channel round-trip.
+				refreshHistoryStatus: async () => {
+					if (this.isCurrentOpen({ opened })) await this.refreshHistoryStatus(documentId)
+				},
+				perf: this.perf,
+				subscribeState: (callback) =>
+					this.isCurrentOpen({ opened })
+						? this.subscribeState(documentId, callback)
+						: unsubscribeNothing,
+				signalStateChange: (terminal) => {
+					if (this.isCurrentOpen({ opened })) this.signalStateChange(documentId, terminal)
+				},
+				readEpoch: () => this.readEpochOf(documentId),
+				voidReadScopes: () => this.voidReadScopes(documentId),
+				// a commit of this open is waited for by its close; one of an open that closed writes to its closed store
+				startWrite: () => {
+					if (!this.isCurrentOpen({ opened })) return endNothing
+					// refused while this open closes, as the Project's own writes are
+					this.refuseClosedOpen({ opened })
+					return this.startCountedWrite()
+				},
 			},
 		})
 	}

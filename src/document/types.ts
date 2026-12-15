@@ -9,8 +9,15 @@ import type { ExtensionsRegistry, QueryExtensions } from './types.extensions'
 import type { AllExtensions, ExtensionModules, MergedExtensions } from './types.extensions'
 import type { DialecteError } from '@/errors'
 import type { Perf } from '@/perf'
+import type { ProjectChannelMessage } from '@/project/types'
 import type { Store } from '@/store'
-import type { AnyDialecteConfig, Operation, AnyRawRecord, HookReports } from '@/types'
+import type {
+	AnyDialecteConfig,
+	DialecteHooks,
+	Operation,
+	AnyRawRecord,
+	HookReports,
+} from '@/types'
 
 /**
  * The document a project configured with `GenericModules` yields — i.e. the
@@ -53,6 +60,33 @@ export type ExtendedTransaction<
 > =
 	// `& ExtensionModules` keeps TypeScript 6 from overflowing on a dialecte's real modules: do not drop it
 	Transaction<GenericConfig> & AllExtensions<MergedExtensions<GenericModules & ExtensionModules>>
+
+/** What a Project hands a Document it opens: the shared state of the document and the project's seams. A Project builds it. */
+export type ProjectWiring = {
+	state: DocumentState
+	channelName: string
+	broadcast: (message: ProjectChannelMessage) => void
+	refreshHistoryStatus: () => Promise<void>
+	perf: Perf
+	subscribeState: (callback: (terminal: boolean) => void) => () => void
+	signalStateChange: (terminal: boolean) => void
+	startWrite: () => () => void
+	readEpoch: () => number
+	voidReadScopes: () => void
+}
+
+/** The one object a Document is constructed from. */
+export type DocumentParams<
+	GenericConfig extends AnyDialecteConfig,
+	GenericExtension extends ExtensionsRegistry = {},
+> = {
+	store: Store
+	config: GenericConfig
+	documentId: string
+	extensions?: GenericExtension
+	hooks?: DialecteHooks<GenericConfig>
+	project: ProjectWiring
+}
 
 /** The holder of the transaction counter a Document shares with its views. */
 export type DocumentRuntime = { activeTransactions: number }
