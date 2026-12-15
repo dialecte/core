@@ -20,11 +20,13 @@ import type {
 } from './types'
 import type {
 	AllExtensions,
+	AssertNoCollision,
 	ExtensionModules,
 	ExtensionsRegistry,
 	MergeRegistry,
 	MergedExtensions,
 	QueryExtensions,
+	ReservedModuleKey,
 } from './types.extensions'
 import type { Perf } from '@/perf'
 import type { ProjectChannelMessage } from '@/project/types'
@@ -145,9 +147,12 @@ export class Document<
 	 * @intent add local extension modules to a document handed over, call a module verb that shares the call's read scope
 	 */
 	extend<Added extends ExtensionModules>(
-		modules: Added,
+		modules: Added & AssertNoCollision<Added, ReservedModuleKey<GenericConfig>>,
 	): Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>> {
-		const extensions = mergeRegistry({ base: this.extensionsRegistry, modules })
+		const extensions = mergeRegistry<GenericExtension, Added>({
+			base: this.extensionsRegistry,
+			modules,
+		})
 		const view = new Document({
 			store: this.store,
 			config: this.config,

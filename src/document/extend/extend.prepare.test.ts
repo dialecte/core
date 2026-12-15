@@ -1,5 +1,9 @@
 import { openExtendProject, settle } from './extend.fixtures.constants'
-import { COUNTING_MODULES } from './extend.test-modules.constants'
+import {
+	BROKEN_NESTED_MODULES,
+	BUILD_ERROR,
+	COUNTING_MODULES,
+} from './extend.test-modules.constants'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -67,5 +71,24 @@ describe('a Document and its extended view - one transaction at a time', () => {
 		expect(thrown).toBeUndefined()
 		const counted = await view.query.counting.countChildren()
 		expect(counted).toBe(1)
+	})
+
+	it('a prepare whose transaction cannot be built → the throw is raw, the guard counter unchanged, a later transaction runs', async () => {
+		const { document, first } = await open()
+		const view = document.extend(BROKEN_NESTED_MODULES)
+
+		const thrown = await settle(() => view.prepare(async () => {}))
+		const loading = view.state.loading
+		const later = await settle(() =>
+			document.transaction(async (tx) => {
+				await tx.addChild(first, { tagName: 'AA_1', attributes: { aAA_1: 'later' } })
+			}),
+		)
+
+		expect({ raw: thrown === BUILD_ERROR, loading, later }).toEqual({
+			raw: true,
+			loading: false,
+			later: undefined,
+		})
 	})
 })

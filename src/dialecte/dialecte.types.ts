@@ -1,4 +1,4 @@
-import type { ExtensionModules } from '@/document'
+import type { AssertNoCollision, ExtensionModules, ReservedModuleKey } from '@/document'
 import type { Project, StorageParam } from '@/project'
 import type { AnyDialecteConfig, DialecteHooks } from '@/types'
 
@@ -17,7 +17,8 @@ export type DefineDialecteParams<
 	/** The config a document gets when it names none. */
 	defaultConfigKey: NoInfer<GenericConfigKey>
 	/** The dialecte's own extension modules, merged under the ones a consumer adds per project. */
-	extensions?: GenericModules
+	extensions?: GenericModules &
+		AssertNoCollision<GenericModules, ReservedModuleKey<AnyDialecteConfig>>
 	/**
 	 * Makes the dialecte's hooks (IO and transaction). Called once per Project and once per store that runs the dialecte
 	 * elsewhere: the state a hook keeps belongs to that one owner, never shared across realms.
@@ -52,7 +53,8 @@ export type CreateProjectParams<CustomModules extends ExtensionModules = Record<
 	/** Defaults to the local store. */
 	storage?: StorageParam
 	/** The consumer's own extension modules, merged over the dialecte's. */
-	extensions?: CustomModules
+	extensions?: CustomModules &
+		AssertNoCollision<CustomModules, ReservedModuleKey<AnyDialecteConfig>>
 	dev?: { perf?: boolean }
 }
 

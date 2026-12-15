@@ -1380,7 +1380,7 @@
 			"signature": "() => Promise<void>",
 			"summary": "Close the connection to the project's store, shared by every document of the project: after it, no document of this project can read or write. With a built-in store (local, in-memory), opening the project again gives a new store: documents opened before stay closed, open them again from the project. A custom store is reopened in place. To finish with the project, use `project.close`.",
 			"intents": ["close the project's database connection from a document"],
-			"declaredAt": "src/document/document.ts:497"
+			"declaredAt": "src/document/document.ts:502"
 		},
 		{
 			"path": "doc.destroy",
@@ -1392,19 +1392,19 @@
 				"delete the whole project database from a document",
 				"wipe every document of the project"
 			],
-			"declaredAt": "src/document/document.ts:509"
+			"declaredAt": "src/document/document.ts:514"
 		},
 		{
 			"path": "doc.extend",
 			"root": "doc",
 			"otherRoutes": [],
-			"signature": "<Added extends ExtensionModules>(modules: Added) => Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>>",
+			"signature": "<Added extends ExtensionModules>(modules: Added & AssertNoCollision<Added, ReservedModuleKey<GenericConfig>>) => Document<GenericConfig, MergeRegistry<GenericExtension, MergedExtensions<Added>>>",
 			"summary": "A view of this document with `modules` added to its extensions: the same document, its registry merged with the modules, bound by this document's own core. The Document it is called on is not changed. The view shares this Document's transaction guard: a second transaction started on either while one runs throws `CONCURRENT_TRANSACTION`.",
 			"intents": [
 				"add local extension modules to a document handed over",
 				"call a module verb that shares the call's read scope"
 			],
-			"declaredAt": "src/document/document.ts:147"
+			"declaredAt": "src/document/document.ts:149"
 		},
 		{
 			"path": "doc.prepare",
@@ -1418,7 +1418,7 @@
 				"dry-run a transaction",
 				"read what beforeCommit computed in a preview"
 			],
-			"declaredAt": "src/document/document.ts:337"
+			"declaredAt": "src/document/document.ts:342"
 		},
 		{
 			"path": "doc.query.findAncestors",
@@ -1783,7 +1783,7 @@
 				"refresh a view after a commit or an undo",
 				"follow transaction progress"
 			],
-			"declaredAt": "src/document/document.ts:86"
+			"declaredAt": "src/document/document.ts:88"
 		},
 		{
 			"path": "doc.transaction",
@@ -1796,7 +1796,7 @@
 				"add or update or delete elements and commit them",
 				"group edits into one undo step"
 			],
-			"declaredAt": "src/document/document.ts:238",
+			"declaredAt": "src/document/document.ts:243",
 			"example": "await doc.transaction(async (tx) => {\n  await tx.addChild(root, { tagName: 'A', attributes: { aA: 'a' } })\n}, { label: 'Add A' })"
 		},
 		{

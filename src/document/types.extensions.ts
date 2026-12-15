@@ -1,3 +1,7 @@
+import type { Query } from './query'
+import type { Transaction } from './transaction'
+import type { AnyDialecteConfig } from '@/types'
+
 //== Extension function signatures ================================
 
 /**
@@ -62,6 +66,22 @@ export type ExtensionsRegistry = {
 }
 
 //== Collision guard ==============================================
+
+/**
+ * The names a module key may not take, read from the types: every public member of a query and of a transaction, and
+ * the names every object carries. A module keyed with one of them is a type error where core types modules
+ * (`Document.extend`, the project factory, `defineDialecte`). Every flagged name is also refused at runtime; the
+ * non-public members of a query and a transaction, and the legacy names of the object prototype (`__proto__`,
+ * `__defineGetter__`, `__defineSetter__`, `__lookupGetter__`, `__lookupSetter__`), are refused at runtime only,
+ * because a type cannot list them.
+ *
+ * @intent know which module keys a dialecte or an app may not use, write a function generic over modules that forwards them to extend
+ */
+export type ReservedModuleKey<GenericConfig extends AnyDialecteConfig> =
+	| keyof Query<GenericConfig>
+	| keyof Transaction<GenericConfig>
+	// oxlint-disable-next-line typescript/no-wrapper-object-types -- the names every object carries are the keys of `Object`; `keyof object` is never
+	| keyof Object
 
 /**
  * Compile-time guard: rejects any extension group name that collides
