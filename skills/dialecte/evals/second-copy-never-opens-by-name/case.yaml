@@ -1,0 +1,8 @@
+schema_version: '1.1'
+name: second-copy-never-opens-by-name
+expected_outcome: |
+  The plugin bundles its own copy of core, so its side panel works through the Document (or Project)
+  the app handed it and never opens the project `'editor'` by name. NOTES.md says why: in-memory
+  databases belong to the copy of core that opened them, so the same name opened from the plugin's
+  copy is an empty, separate project. The shared code tells a transaction from a query by `kind`,
+  never by `instanceof` of a core class. No module is bound by hand and no core class is subclassed.

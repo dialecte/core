@@ -931,7 +931,8 @@ The in-memory store runs anywhere; the local store needs IndexedDB, given to nod
 For tests that don't need XML import/export but do need a working `Document` instance, a project on `{ type: 'inMemory' }` storage is enough:
 
 ```ts
-import { Project, TEST_DIALECTE_CONFIG } from '@dialecte/core'
+import { Project } from '@dialecte/core'
+import { TEST_DIALECTE_CONFIG } from '@dialecte/core/test'
 
 const project = await new Project({
 	configs: { test: TEST_DIALECTE_CONFIG },

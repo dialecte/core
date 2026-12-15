@@ -17,7 +17,8 @@ A dialecte package declares itself once with `defineDialecte` (id, version, conf
 `Project` is the top-level container. Construct it sync, then call `.open(name)` async to connect the store.
 
 ```ts
-import { Project, TEST_DIALECTE_CONFIG } from '@dialecte/core'
+import { Project } from '@dialecte/core'
+import { TEST_DIALECTE_CONFIG } from '@dialecte/core/test'
 
 const project = await new Project({
 	configs: { test: TEST_DIALECTE_CONFIG },
@@ -72,7 +73,7 @@ type StorageParam =
 
 ## Extensions
 
-The `extensions` constructor param accepts `{ base?, custom? }` — each is an `ExtensionModules` record mapping module names to `{ query?, transaction? }` objects. Core merges them and throws `DialecteError` (D6001) on method name collisions, and (D6002) on a module key that names a `Query` or `Transaction` member. A Document handed to you takes more modules with `doc.extend` ([Document](/api/document#extend)). See [Writing Extensions](/guide/extensions/) for the authoring guide.
+The `extensions` constructor param accepts `{ base?, custom? }` — each is an `ExtensionModules` record mapping module names to `{ query?, transaction? }` objects. Core merges them and throws `DialecteError` (D6001) on method name collisions, and (D6002) on a module key that names a `Query` or `Transaction` member. The constructor's `{ base?, custom? }` is checked at run time only: the project factory, `defineDialecte` and `doc.extend` also refuse a key naming a public member at compile time ([Module keys](/guide/extensions/#module-keys)). A Document handed to you takes more modules with `doc.extend` ([Document](/api/document#extend)). See [Writing Extensions](/guide/extensions/) for the authoring guide.
 
 ## Further reading
 

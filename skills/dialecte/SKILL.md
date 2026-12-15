@@ -146,6 +146,12 @@ Use the package's factory, not `new Project` / `createProjectFactory` yourself.
   transaction on the view while one runs on the Document, or the other way round), throws
   `CONCURRENT_TRANSACTION`. Two separately opened Documents do not share the guard. `doc.prepare(fn)` stages without committing (preview, then
   `commit()` / `discard()`).
+- **Work through the Project or Document you were handed.** Code that may run on a second copy of core
+  (a package that bundles its own) never opens a project by name to reach the app's documents: in-memory
+  databases belong to the copy of core that opened them, so the same name opened from another copy is an
+  empty, separate project. For another view of a document you were handed, use that Document (or
+  `doc.extend`, below). Tell a transaction from a query by its `kind` (`'query'` or `'transaction'`),
+  never with `instanceof` of a core class: a second copy of core has its own classes.
 - **Records are values.** Never mutate a record you got back; pass a ref or record to a method.
   Every public method accepts a ref (`{ tagName, id }`) or any record shape and normalises it with
   `toRef` - do not convert by hand.
@@ -237,10 +243,51 @@ doc.query.myFeature.findOrphanParts({ assembly })   // first param is bound away
 - First parameter is the query (or transaction), typed `Core.Query<Config>` /
   `Core.Transaction<Config>`, never the hydrated `<Name>.Query` (that type is built from the
   extensions: a cycle). Remaining parameters go in ONE object.
-- To call a sibling method, import it and pass your own `query` / `tx`.
-- Pick a namespace key of your own. A custom module whose key equals a module key the dialecte
-  already uses (`inventory` in `@acme/widget`) merges into it, and only a same-named method there throws `EXTENSION_METHOD_COLLISION`. Nothing
-  stops a top-level name from shadowing a core member: never name a module like a core method.
+- To call a sibling method of the same module, import it and pass your own `query` / `tx`.
+- A verb that calls **another module's verbs** (the package's, or another module of yours, through
+  `query.<module>.<verb>()`) takes `Core.ExtendedQuery<Config, Modules>` /
+  `Core.ExtendedTransaction<Config, Modules>` instead, `Modules` being the modules it calls (or the
+  package's own alias of that type, if its types export one). Write that type, never one derived by
+  hand from a Document type or an intersection. Its same-module helpers keep `Core.Query<Config>`:
+
+```ts
+// my-feature/query/count-low-stock.ts
+
+import { findAssembly } from './find-assembly' // same module: imported, takes Core.Query<Config>
+
+import type { Config, WidgetModules } from '@acme/widget/v1' // the package's modules type (check its exports)
+import type * as Core from '@dialecte/core'
+
+export async function countLowStock(
+	query: Core.ExtendedQuery<Config, WidgetModules>,
+	params: { assemblyId: string },
+): Promise<number> {
+	const assembly = await findAssembly(query, params)
+	const parts = await query.inventory.lowStock({ assembly })
+	return parts.length
+}
+```
+
+- Pick a module key of your own, from your domain. A key that names a member of a query or a
+  transaction (a verb such as `getRecord`, `any`, `validate`, `kind`, `toString`, or an internal field
+  such as `store`) is refused by core: `EXTENSION_NAME_RESERVED`, when the project is made and when
+  `doc.extend` is called. A public member name is also a type error at `doc.extend`, at the package's
+  factory and at `defineDialecte`; a non-public one (`store`, `readEpoch`) is refused at run time only.
+  A custom module whose key equals a module key the dialecte already uses (`inventory` in `@acme/widget`)
+  merges into it, and only a same-named method there throws `EXTENSION_METHOD_COLLISION`. A function
+  generic over the modules it forwards (to `doc.extend` or to the factory) types its parameter for that
+  check and names the type argument: see _Extensions mechanism_ in
+  [references/core-api.md](references/core-api.md).
+- **Where the modules go.** Your app creates the project: pass them to the factory's `extensions`
+  (above), and every document it opens has them. Your app is handed a Document (a host or another
+  package created the project): `const local = doc.extend(LOCAL_EXTENSIONS)` answers a view of the
+  same document (same state, history and transaction guard) with your modules added, and the Document
+  you were handed is unchanged; call your verbs through the view. Never create or open a project of
+  your own to add them.
+- **The types do not check that a Document holds the modules a verb calls.** `extend` accepts a
+  module whose verb calls a group the Document lacks: it compiles, and the verb fails when called
+  (`TypeError`). Extend a Document that holds the modules your verbs call, or extend with them too, and
+  say in your hand-off what the Document must hold.
 - **It holds no product choice.** It reads and writes the document; it imports nothing from your app
   (no service, store, composable, component, policy file) and carries none of your product's rules.
   Where your product decides differently from the plain behaviour, see policies below.

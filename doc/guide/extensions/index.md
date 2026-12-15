@@ -127,6 +127,8 @@ export const MY_EXTENSION_MODULES = { a, b }
 
 A module key must not name any member of a `Query` or a `Transaction`: a verb (`getRecord`, `addChild`), `any`, `validate`, `perf`, `kind`, an internal field (`store`, `reads`, `readScoped`, `readEpoch`, ...) or a name of `Object.prototype` (`toString`, `constructor`). Such a key is refused with `EXTENSION_NAME_RESERVED` (D6002), when the project is made and when `doc.extend` is called. Register the module under another key.
 
+A key naming a **public** member (a verb, `any`, `validate`, `perf`, `kind`, `toString`, `constructor`) is also a type error at `doc.extend`, at the project factory and at `defineDialecte`. `ReservedModuleKey<Config>`, exported by core, is that set of names. The non-public members (`store`, `reads`, `readScoped`, `readEpoch`, ...) and the legacy names of `Object.prototype` (`__proto__`, `__defineGetter__`, ...) are refused at run time only, and so are the keys the compiler cannot read one by one: a record typed with `string` keys (`Record<string, ExtensionModule>`), the `Project` constructor's `extensions` and the deprecated `extensions: { base, custom }` of the test entry's `createTestProject` and `createTestRunner`. The run-time refusal is the complete guard.
+
 The set of refused names is read from a built query and a built transaction each time, so a name that becomes a member in a later release is refused from then on. Pick a key from your domain (`inventory`, not `store`).
 
 ## Wiring into a dialecte
@@ -194,6 +196,34 @@ TypeScript infers the full extension shape from the extension modules object:
 - The `query` first-arg is stripped from each function's public signature, at every depth
 - Unknown group names and invalid argument types are caught at compile time
 - A view made by `doc.extend(modules)` is typed `Document<Config, MergeRegistry<Ext, MergedExtensions<Added>>>`, assignable to `ExtendedDocument<Config, Base & Added>`
+- A module key naming a public query or transaction member is a type error at `extend`, the project factory and `defineDialecte` (see [Module keys](#module-keys)). A function generic over the modules it forwards declares `modules: M & AssertNoCollision<M, ReservedModuleKey<Config>>` and names the type argument, `doc.extend<M>(modules)`: without it the call does not compile. The factory takes the same form, `createProject<M>({ extensions: modules })`:
+
+```ts
+import { createMyProject } from './dialecte'
+
+import type { MyConfig } from './config'
+import type {
+	AssertNoCollision,
+	Document,
+	ExtensionModules,
+	ReservedModuleKey,
+} from '@dialecte/core'
+
+function extendWith<M extends ExtensionModules>(
+	doc: Document<MyConfig>,
+	modules: M & AssertNoCollision<M, ReservedModuleKey<MyConfig>>,
+) {
+	return doc.extend<M>(modules)
+}
+
+function createWith<M extends ExtensionModules>(
+	modules: M & AssertNoCollision<M, ReservedModuleKey<MyConfig>>,
+) {
+	return createMyProject<M>({ extensions: modules })
+}
+
+extendWith(doc, { getRecord: { query: {} } }) // type error: `getRecord` is a query member
+```
 
 **Collision rule** — when `base` and `custom` share the same module key, their methods are merged at the function level. If the same function name appears in both, a `DialecteError` (`EXTENSION_METHOD_COLLISION`) is thrown when the project is made, or when `doc.extend` adds the method. Collision is never silently ignored.
 
@@ -297,12 +327,10 @@ export type LocalDocument = My.ExtendedDocument<typeof LOCAL_MODULES>
 
 ### When you are handed a Document
 
-An app often receives a Document made elsewhere. `doc.extend(modules)` answers a **view** of the same document with the modules added, bound by the document's own copy of core:
-
-Here `LOCAL_MODULES` is the module record defined under "Typing a local verb" below.
+An app often receives a Document made elsewhere. Here `B_MODULES` is the module record defined under "Typing a local verb" below. `doc.extend(modules)` answers a **view** of the same document with the modules added, bound by the document's own copy of core:
 
 ```ts
-const view = doc.extend(LOCAL_MODULES)
+const view = doc.extend(B_MODULES)
 
 await view.query.b.countAaItems({ ref })
 await view.transaction((tx) => tx.b.addAaItemCounted({ ref, aAA_1: 'v' }))
@@ -324,26 +352,26 @@ import type { TestDialecteConfig } from '@dialecte/core/test'
 
 type Config = TestDialecteConfig
 
-async function getAaItems(query: Query<Config>, params: { ref: Ref<Config, 'A'> }) {
+async function listAaItems(query: Query<Config>, params: { ref: Ref<Config, 'A'> }) {
 	const found = await query.findDescendants(params.ref, { collect: 'AA_1' })
 	return found.AA_1
 }
 
-async function addAaItem(
+async function appendAaItem(
 	tx: Transaction<Config>,
 	params: { ref: Ref<Config, 'A'>; aAA_1: string },
 ) {
 	return tx.addChild(params.ref, { tagName: 'AA_1', attributes: { aAA_1: params.aAA_1 } })
 }
 
-const A_MODULES = { a: { query: { getAaItems }, transaction: { addAaItem } } }
+const A_MODULES = { a: { query: { listAaItems }, transaction: { appendAaItem } } }
 
 // calls the verbs of module `a`: typed with the modules it needs
 async function countAaItems(
 	query: ExtendedQuery<Config, typeof A_MODULES>,
 	params: { ref: Ref<Config, 'A'> },
 ): Promise<number> {
-	const items = await query.a.getAaItems(params)
+	const items = await query.a.listAaItems(params)
 	return items.length
 }
 
@@ -351,24 +379,24 @@ async function addAaItemCounted(
 	tx: ExtendedTransaction<Config, typeof A_MODULES>,
 	params: { ref: Ref<Config, 'A'>; aAA_1: string },
 ): Promise<number> {
-	await tx.a.addAaItem(params)
-	const items = await tx.a.getAaItems(params)
+	await tx.a.appendAaItem(params)
+	const items = await tx.a.listAaItems(params)
 	return items.length
 }
 
-export const LOCAL_MODULES = { b: { query: { countAaItems }, transaction: { addAaItemCounted } } }
+export const B_MODULES = { b: { query: { countAaItems }, transaction: { addAaItemCounted } } }
 ```
 
-Handed a document that holds `a`, the app extends it with `LOCAL_MODULES`, and the view is assignable to `ExtendedDocument<Config, typeof A_MODULES & typeof LOCAL_MODULES>`.
+Handed a document that holds `a`, the app extends it with `B_MODULES`, and the view is assignable to `ExtendedDocument<Config, typeof A_MODULES & typeof B_MODULES>`.
 
 ### What the types do not check
 
-The first parameter of a verb is registered as `any`, so `extend` accepts a module whose verb assumes a group the Document does not hold. Extending `LOCAL_MODULES` onto a Document without `a` compiles, and the call fails at run time:
+The first parameter of a verb is registered as `any`, so `extend` accepts a module whose verb assumes a group the Document does not hold. Extending `B_MODULES` onto a Document without `a` compiles, and the call fails at run time:
 
 ```ts
-const view = doc.extend(LOCAL_MODULES) // `doc` holds no module `a`: compiles
+const view = doc.extend(B_MODULES) // `doc` holds no module `a`: compiles
 
-await view.query.b.countAaItems({ ref }) // TypeError: Cannot read properties of undefined (reading 'getAaItems')
+await view.query.b.countAaItems({ ref }) // TypeError: Cannot read properties of undefined (reading 'listAaItems')
 ```
 
 Extend with the modules a verb needs: nothing else checks it.

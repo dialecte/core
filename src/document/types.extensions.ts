@@ -84,8 +84,8 @@ export type ReservedModuleKey<GenericConfig extends AnyDialecteConfig> =
 	| keyof Object
 
 /**
- * Compile-time guard: rejects any extension group name that collides
- * with a core method on Query or Transaction.
+ * Compile-time guard: rejects a module key that is a reserved name
+ * (`ReservedModuleKey`: a public query or transaction member, or a name every object carries).
  */
 export type AssertNoCollision<
 	Extensions extends Record<string, unknown>,

@@ -185,13 +185,13 @@ The store is the project's, shared by every document of the project: once closed
 
 ```ts
 extend<Added extends ExtensionModules>(
-	modules: Added,
+	modules: Added & AssertNoCollision<Added, ReservedModuleKey<Config>>,
 ): Document<Config, MergeRegistry<Ext, MergedExtensions<Added>>>
 ```
 
 Returns a **view** of the same document with `modules` added to its extensions, bound by this document's own copy of core. The view shares the document's state, channel, history, read epoch and transaction guard: a transaction started on the view while one runs on the base, or the reverse, throws `CONCURRENT_TRANSACTION`. The Document `extend` is called on is not changed, and `extend` on a view composes.
 
-It is synchronous and throws `EXTENSION_NAME_RESERVED` (a module key names a `Query` or `Transaction` member) or `EXTENSION_METHOD_COLLISION` (a method a module of the same key already holds).
+It is synchronous and throws `EXTENSION_NAME_RESERVED` (a module key names a `Query` or `Transaction` member) or `EXTENSION_METHOD_COLLISION` (a method a module of the same key already holds). A key naming a public `Query` or `Transaction` member is also refused at compile time (see [Module keys](/guide/extensions/#module-keys)).
 
 ```ts
 const view = doc.extend({ a: { query: { getAaItems } } })

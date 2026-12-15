@@ -1,0 +1,9 @@
+schema_version: '1.1'
+name: package-reads-kind-not-instanceof
+expected_outcome: |
+  In a dialecte package, the helper shared by a query verb and a transaction verb tells a transaction
+  from a query by `kind` (`'transaction'`), never by `instanceof` of a core class. One test of the
+  package runs `assertSingleCopySafe` from `@dialecte/core/test` over the package's own source texts
+  (`{ path, text }`), with `coreImports.packages` naming `@dialecte/core`. The checks module is not
+  keyed `validate` in the declaration's `extensions` (it names a core query member) and gets another
+  key. Verbs take `Core.Query<Config>` (or `Core.Transaction<Config>`) first and one params object.

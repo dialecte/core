@@ -154,7 +154,7 @@ export type CachedContext<GenericConfig extends AnyDialecteConfig> = ContextBase
 /**
  * Context passed to methods.
  *
- * Owned and built by Query (or Transaction), exposed as `this.context` for subclasses.
+ * Owned and built by Query (or Transaction), exposed as `this.context` to Transaction.
  */
 export type Context<GenericConfig extends AnyDialecteConfig> =
 	| QueryContext<GenericConfig>

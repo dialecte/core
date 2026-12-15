@@ -131,7 +131,7 @@ export class Query<GenericConfig extends AnyDialecteConfig> {
 
 	/**
 	 * Read-only context passed to record FP functions: the read scope this query runs in while it is open.
-	 * `protected` so a subclass calls the same FP functions.
+	 * `protected` so Transaction calls the same FP functions.
 	 */
 	protected get context(): Context<GenericConfig> {
 		const { reads } = this
