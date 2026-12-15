@@ -1,4 +1,0 @@
-### Changed
-
-- **Breaking** for a function generic over its modules that forwards them to `doc.extend` or to a project factory: `doc.extend`, the project factory of a dialecte and `defineDialecte` now refuse at compile time a module key that names a member of a query or a transaction (or a name every object carries, such as `toString`). The runtime refusal is unchanged. A function `<M extends ExtensionModules>(m: M) => doc.extend(m)` stops compiling: declare the parameter as `m: M & AssertNoCollision<M, ReservedModuleKey<Config>>` and call `doc.extend<M>(m)`, naming the type argument. A module record keyed by a wide `string` is not checked key by key.
-- `ReservedModuleKey` is exported: the keys a module may not take, read from the query and transaction types. The non-public members are refused at runtime only.

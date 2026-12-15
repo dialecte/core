@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-15
+
+### Added
+
+- `ExtendedQuery<Config, Modules>` and `ExtendedTransaction<Config, Modules>` type the first parameter of a local extension verb: core's verbs, the dialecte's groups and every module of `Modules`, all typed, like `ExtendedDocument` does for a document.
+- `assertSingleCopySafe`, exported from `@dialecte/core/test`: a source check for an extension package that two copies of core must not break. Given the package's sources, it refuses a `Symbol(` call, an `instanceof` of a core class (`Query`, `Transaction`, `Document`, `Project` by default) and a write to a prototype, naming each file and line. An allow entry (file, rule, a substring of the line, a reason) accepts one finding; an entry with no reason, or one that matches nothing, is refused.
+
+### Changed
+
+- **Breaking**: `bindExtensions` is removed. To add modules to a Document you were handed, call `doc.extend(modules)`. To test one extension function, call it with `doc.query` or `tx` as its first argument.
+- **Breaking** for code that builds a `Document` itself (only a Project did before): the constructor takes one object (`DocumentParams`: `store`, `config`, `documentId`, `project`, and optional `extensions` and `hooks`), where it took six arguments. `DocumentParams` and `ProjectWiring` are exported.
+- **Breaking** for code that builds a `Query` itself: the constructor takes one object (`QueryParams`: `store`, `dialecteConfig`, `documentId`, and optional `perf` and `reads`), where it took four arguments. `QueryParams` and `QueryReads` are exported. `reads` says how the query's verbs get a read scope; omitted, it opens none, as a query built by hand did before. A `reads` of kind `scoped` carries a read scope the caller then owns.
+- **Breaking** for a document subclass: `createQuery` and `createTransaction` are removed. The Document builds every query and transaction it hands out; add verbs as an extension module instead of a subclass.
+- **Breaking**: a call that opens a read scope runs on a new query of the same document, every module bound to it, no longer on an object derived from `doc.query`. A property set on `doc.query` by hand is not seen inside the call, and the query a module verb receives does not have `doc.query` as its prototype. On a store with versioned reads, modules registered on the project, or added with `doc.extend`, share one scope per call.
+- **Breaking** for a function generic over its modules that forwards them to `doc.extend` or to a project factory: `doc.extend`, the project factory of a dialecte and `defineDialecte` now refuse at compile time a module key that names a member of a query or a transaction (or a name every object carries, such as `toString`). The runtime refusal is unchanged. A function `<M extends ExtensionModules>(m: M) => doc.extend(m)` stops compiling: declare the parameter as `m: M & AssertNoCollision<M, ReservedModuleKey<Config>>` and call `doc.extend<M>(m)`, naming the type argument. A module record keyed by a wide `string` is not checked key by key.
+- **Breaking**: an extension module key that names a member of a query or of a transaction (`store`, `kind`, `getRecord`, `any`, `validate` and the like) is refused with `EXTENSION_NAME_RESERVED` (D6002), when a project is made with the module and when a view is made by `doc.extend`. Before, the module silently replaced the member. Migration: register the module under another key.
+- **Breaking** for code that builds a `Transaction` itself: the constructor takes one object (`TransactionParams`), and the read epoch a transaction follows is its `readEpoch` input, no longer a hidden property set after construction. A transaction made with no `readEpoch` follows none. `readEpoch` is now also a name a module key may not take (`EXTENSION_NAME_RESERVED`).
+- Modules added through `doc.extend` that name a method of a module of the same key are refused with `EXTENSION_METHOD_COLLISION`, where code that bound modules by hand let the added one win. Rename the verb to migrate.
+- `reads` and `readScoped` are now names a module key may not take (`EXTENSION_NAME_RESERVED`).
+- The version of what copies of the library share through the registry of storage kinds moves from 23 to 24 (the query shape is part of that shared contract): a copy built before this release finds no storage kind registered by a copy built after it.
+- `ReservedModuleKey` is exported: the keys a module may not take, read from the query and transaction types. The non-public members are refused at runtime only.
+- The `dialecte` skill teaches `doc.extend` for a Document an app is handed, `ExtendedQuery` / `ExtendedTransaction` for a verb that calls another module's verbs, the reserved module keys (refused at run time, and a type error for a public member name) with the form a function generic over its modules takes, and working through the Project or Document an app was handed (in-memory databases belong to the copy of core that opened them).
+- The code rules of the `dialecte-contributing` skill add telling a transaction from a query by `kind` instead of `instanceof`, and running `assertSingleCopySafe` in one test of a package.
+
 ## [0.22.0] - 2026-12-11
 
 ### Added
