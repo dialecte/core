@@ -169,6 +169,10 @@ export const NODE_ONLY_TEST_FILES: readonly TierOnlyTestFile[] = [
 		why: 'compiles the type-test fixtures with the TypeScript API and reads them from disk',
 	},
 	{
+		path: 'src/document/extend/extend.collision.types.test.ts',
+		why: 'compiles the type-test fixtures with the TypeScript API and reads them from disk',
+	},
+	{
 		path: 'src/document/kind.test.ts',
 		why: 'evaluates the core sources a second time (resetModules and a dynamic import), which only node does',
 	},

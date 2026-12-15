@@ -36,3 +36,22 @@ export const PROBE_NEW_METHOD_MODULES = {
 export const PROBE_SAME_METHOD_MODULES = {
 	probe: { query: { readTwice: countChildren } },
 }
+
+/** The error a nested group of `BROKEN_NESTED_MODULES` throws when it is bound. */
+export const BUILD_ERROR = new Error('a nested group that cannot be bound')
+
+/**
+ * A module `extend` accepts, since it copies only the top level of a group, whose nested group has a getter that
+ * throws: binding it, as a new transaction does, throws.
+ */
+export const BROKEN_NESTED_MODULES = {
+	broken: {
+		query: {
+			nested: {
+				get verb(): never {
+					throw BUILD_ERROR
+				},
+			},
+		},
+	},
+}
