@@ -1,0 +1,9 @@
+schema_version: '1.1'
+name: local-extension-at-project-creation
+expected_outcome: |
+  The app creates its own project, so its local module goes in through the factory's `extensions` at
+  creation, not `doc.extend` per document. The helper generic over the modules it forwards declares
+  its parameter `M & AssertNoCollision<M, ReservedModuleKey<Config>>` and names the type argument on
+  the factory call (`createWidgetProject<M>({ extensions: modules })`). The local verb that calls the
+  package's `a.getAaItems` takes `Core.ExtendedQuery<Config, ...>` first. No module is bound by hand
+  and no core class is subclassed.

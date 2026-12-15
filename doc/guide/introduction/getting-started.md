@@ -28,10 +28,10 @@ $ pnpm add @dialecte/core
 
 A dialecte config describes the shape of your XML: its element names, allowed children, parent relationships, attributes, namespaces, and the record schema for storing them. Configs are typically generated from an XSD schema.
 
-`@dialecte/core` exports `TEST_DIALECTE_CONFIG` - a pre-built config you can use to explore the API without writing any boilerplate:
+`@dialecte/core/test` exports `TEST_DIALECTE_CONFIG` - a pre-built config you can use to explore the API without writing any boilerplate. `@dialecte/core/test` imports `vitest`: install it first (`npm i -D vitest`).
 
 ```ts
-import { TEST_DIALECTE_CONFIG } from '@dialecte/core'
+import { TEST_DIALECTE_CONFIG } from '@dialecte/core/test'
 
 // rootElementName: 'Root'
 // elements: ['Root', 'A', 'B', 'C', 'AA_1', 'AA_2', 'AA_3', ...]
@@ -48,7 +48,8 @@ import { TEST_DIALECTE_CONFIG } from '@dialecte/core'
 `Project` is a multi-document container backed by a single store. Construction is split into two steps: a sync constructor that wires up config, then `.open(name)` that connects the store.
 
 ```ts
-import { Project, TEST_DIALECTE_CONFIG } from '@dialecte/core'
+import { Project } from '@dialecte/core'
+import { TEST_DIALECTE_CONFIG } from '@dialecte/core/test'
 
 const project = await new Project({
 	configs: { test: TEST_DIALECTE_CONFIG },

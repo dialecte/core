@@ -26,7 +26,7 @@ in the installed `.d.ts` or the repo before calling. Paths are relative to the c
 | `@dialecte/core`         | Project, Document, Query, Transaction, `defineDialecte`, `createProjectFactory`, stores, XML parse/build, errors, diagnostics, perf, all types                                                                    |
 | `@dialecte/core/helpers` | record converters, guards, `readAttribute(s)`, `standardizeRecord`, `mergeExtensions`, `stripAttributes`, write-path guards, namespace constants                                                                  |
 | `@dialecte/core/utils`   | attribute rules, definition resolution, xsi:type, namespaces, ordering, `invariant`, `formatXml` / `formatEmbeddedXml`, `saveToDisk`                                                                              |
-| `@dialecte/core/test`    | `createTestHelpers`, `createTestRunner`, `createTestProject`, XML/XPath assertions, test dialecte, `normalizeUuids`                                                                                               |
+| `@dialecte/core/test`    | `createTestHelpers`, `createTestRunner`, `createTestProject`, XML/XPath assertions, test dialecte, `normalizeUuids`, `assertSingleCopySafe`                                                                       |
 | `@dialecte/core/sqlite`  | opt-in SQLite storage: importing it registers `{ type: 'sqlite' }`; `serveSqliteEngine` (the app's one engine worker file), `registerSqliteEngine` (the page, once), `connectHub`, `adoptHubPort`, `listProjects` |
 
 ## Project (`project/project.ts`)
@@ -62,6 +62,10 @@ in the installed `.d.ts` or the repo before calling. Paths are relative to the c
 - `transaction(fn, { label? })` - callback → `beforeCommit` → atomic commit → broadcast → history.
 - `prepare(fn)` → `{ operations, summary, query, commit(), discard() }` - preview before commit.
 - `state` (`loading, error, progress, history, lastUpdate`), `subscribe(cb)`, `documentId`.
+- `extend(modules)` - a view of the same document with `modules` added to its extensions: it shares the
+  document's state, history, read epoch and transaction guard; the Document it is called on is unchanged;
+  `extend` on a view composes. Refuses a reserved module key (`EXTENSION_NAME_RESERVED`) and a method a
+  module of the same key already holds (`EXTENSION_METHOD_COLLISION`).
 
 ## Method index (generated from the source)
 
@@ -76,22 +80,23 @@ in the installed `.d.ts` or the repo before calling. Paths are relative to the c
 
 ## Query (`document/query/main.ts`)
 
-| Method                                                                            | Use it for                                                                                                                            |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `getRoot()`                                                                       | the root record                                                                                                                       |
-| `getRecord(ref)` / `getRecords(refs)`                                             | one / many records, `undefined` when missing                                                                                          |
-| `getChild(ref, tag)` / `getChildren(ref, tag)`                                    | direct children by tag                                                                                                                |
-| `getRecordsByTagName(tag)`                                                        | every record of a tag in the document                                                                                                 |
-| `findDescendants(ref, { collect, omit })`                                         | descendants grouped by tag (NOT document order)                                                                                       |
-| `findAncestors(ref, { depth, stopAtTagName, order })`                             | the ancestor chain (bottom-up by default)                                                                                             |
-| `findByAttributes({ tagName, attributes })`                                       | lookup by attribute values                                                                                                            |
-| `getTree(ref, { select: { where, ... }, omit, unwrap, depth })`                   | a subtree in document order; unwraps transparent elements by default; whole-document load unless a committed read with `id` + `depth` |
-| `getSnapshot({ ref, ancestors, siblings, depth, as: 'tree' \| 'xml' \| 'both' })` | a view with staged ops overlaid                                                                                                       |
-| `getAttribute(ref, { name, namespace?, fullObject?, defaults? })`                 | one attribute (`''` when absent)                                                                                                      |
-| `getAttributes(ref, { namespace?, fullObject?, defaults? })`                      | value object of attributes                                                                                                            |
-| `getDefinition(ref)`                                                              | resolved definition (parent- and xsi:type-aware)                                                                                      |
-| `getDocumentInfo()`                                                               | the document's registry record                                                                                                        |
-| `any`                                                                             | untyped escape hatch - avoid in domain code                                                                                           |
+| Method                                                                            | Use it for                                                                                                                                |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `getRoot()`                                                                       | the root record                                                                                                                           |
+| `getRecord(ref)` / `getRecords(refs)`                                             | one / many records, `undefined` when missing                                                                                              |
+| `getChild(ref, tag)` / `getChildren(ref, tag)`                                    | direct children by tag                                                                                                                    |
+| `getRecordsByTagName(tag)`                                                        | every record of a tag in the document                                                                                                     |
+| `findDescendants(ref, { collect, omit })`                                         | descendants grouped by tag (NOT document order)                                                                                           |
+| `findAncestors(ref, { depth, stopAtTagName, order })`                             | the ancestor chain (bottom-up by default)                                                                                                 |
+| `findByAttributes({ tagName, attributes })`                                       | lookup by attribute values                                                                                                                |
+| `getTree(ref, { select: { where, ... }, omit, unwrap, depth })`                   | a subtree in document order; unwraps transparent elements by default; whole-document load unless a committed read with `id` + `depth`     |
+| `getSnapshot({ ref, ancestors, siblings, depth, as: 'tree' \| 'xml' \| 'both' })` | a view with staged ops overlaid                                                                                                           |
+| `getAttribute(ref, { name, namespace?, fullObject?, defaults? })`                 | one attribute (`''` when absent)                                                                                                          |
+| `getAttributes(ref, { namespace?, fullObject?, defaults? })`                      | value object of attributes                                                                                                                |
+| `getDefinition(ref)`                                                              | resolved definition (parent- and xsi:type-aware)                                                                                          |
+| `getDocumentInfo()`                                                               | the document's registry record                                                                                                            |
+| `any`                                                                             | untyped escape hatch - avoid in domain code                                                                                               |
+| `kind`                                                                            | `'query'`, and `'transaction'` on a transaction: tell them apart by it, never by `instanceof` (a second copy of core has its own classes) |
 
 ## Transaction (`document/transaction/main.ts`, extends Query)
 
@@ -146,6 +151,36 @@ needs the parent's `updated` (children list) too.
 - Binding drops the first argument: `fn(query, params)` becomes `doc.query.<ns>.fn(params)`, through `doc.extend` or the Project's modules.
 - Inside a transaction both query and transaction groups are bound to `tx`.
 - Naming an augmented document: `ExtendedDocument<Config, Modules>`; do not hand-write intersections.
+- Typing a verb: one that calls core verbs only takes `Query<Config>` / `Transaction<Config>`; one that calls
+  other modules' verbs takes `ExtendedQuery<Config, Modules>` / `ExtendedTransaction<Config, Modules>`,
+  `Modules` being the modules it calls.
+- Reserved module keys: a key that names a query or transaction member is refused at run time,
+  `EXTENSION_NAME_RESERVED`, wherever modules are registered. A public member name (`getRecord`, `any`,
+  `validate`, `kind`, `toString`) is also a type error at `doc.extend`, at a dialecte's project factory and
+  at `defineDialecte`; `ReservedModuleKey<Config>` is that set. A function generic over the modules it
+  forwards carries the check itself: its parameter is `M & AssertNoCollision<M, ReservedModuleKey<Config>>`
+  and the call names the type argument, `doc.extend<M>(modules)` or `create<Name>Project<M>({ extensions: modules })`
+  (a plain `modules: M` forwarded to either does not compile):
+
+  ```ts
+  import { createWidgetProject } from '@acme/widget'
+
+  import type { Config } from '@acme/widget/v1'
+  import type * as Core from '@dialecte/core'
+
+  export function withModules<M extends Core.ExtensionModules>(
+  	modules: M & Core.AssertNoCollision<M, Core.ReservedModuleKey<Config>>,
+  ) {
+  	return createWidgetProject<M>({ extensions: modules })
+  }
+  ```
+
+  Checked at run time only: a non-public name (`store`, `readEpoch`), a record typed with `string` keys,
+  the `Project` constructor's `extensions` and the deprecated `extensions: { base, custom }` of the test entry's `createTestProject` and `createTestRunner`.
+
+- The types do not check that a Document holds the modules a verb calls: a verb's first parameter is
+  registered as `any`, so `extend` accepts a module whose verb calls a group the Document lacks; it
+  compiles and the call fails (`TypeError`). Extend with the modules the verb calls.
 
 ## Helpers (`@dialecte/core/helpers`)
 
@@ -177,7 +212,7 @@ needs the parent's `updated` (children list) too.
 - `throwDialecteError(key, { detail, ref?, meta?, cause? })`, `createDialecteError`, `toDialecteError`,
   `isKnownDialecteError(err, { catalogues })`, `defineErrors(catalogue)` for a dialecte's own codes.
 - Core codes by range: D0 general, D1 store, D2 records, D3 constraint violations, D4 transaction,
-  D5 IO, D6 config (extension collision), D7 project.
+  D5 IO, D6 config (extension collision, reserved module key), D7 project.
 - Diagnostics (import warnings, validation): `createDiagnostic(catalogue, code, { ref, meta })`,
   `isKnownDiagnostic`. LSP-shaped `{ code, severity, source, message, ref }`.
 - Perf: `dev: { perf: true }` on project creation (when the package factory accepts `dev`; check its signature); `perf.start/stop/count/time/report()`; marks are
@@ -185,7 +220,8 @@ needs the parent's `updated` (children list) too.
 
 ## Stores (`store/`)
 
-- `storage` param: `{ type: 'local' }` (IndexedDB, the default), `{ type: 'inMemory', writable? }`,
+- `storage` param: `{ type: 'local' }` (IndexedDB, the default), `{ type: 'inMemory', writable? }` (its
+  databases belong to the copy of core that opened them),
   `{ type: 'custom', store }` - core's own kinds - and any kind an entry registers: `{ type: 'sqlite' }` (the SQLite
   engine in a worker, one per project shared by every tab through the hub; setup below) exists once
   `@dialecte/core/sqlite` is imported. The store is a switch: results must be identical on every store, only speed

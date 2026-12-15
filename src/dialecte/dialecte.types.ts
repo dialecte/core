@@ -16,7 +16,7 @@ export type DefineDialecteParams<
 	configs: Record<GenericConfigKey, GenericConfig>
 	/** The config a document gets when it names none. */
 	defaultConfigKey: NoInfer<GenericConfigKey>
-	/** The dialecte's own extension modules, merged under the ones a consumer adds per project. */
+	/** The dialecte's own extension modules, merged with the ones a consumer adds per project. */
 	extensions?: GenericModules &
 		AssertNoCollision<GenericModules, ReservedModuleKey<AnyDialecteConfig>>
 	/**
@@ -52,7 +52,7 @@ export type CreateProjectFactoryParams<
 export type CreateProjectParams<CustomModules extends ExtensionModules = Record<never, never>> = {
 	/** Defaults to the local store. */
 	storage?: StorageParam
-	/** The consumer's own extension modules, merged over the dialecte's. */
+	/** The consumer's own extension modules, merged with the dialecte's. */
 	extensions?: CustomModules &
 		AssertNoCollision<CustomModules, ReservedModuleKey<AnyDialecteConfig>>
 	dev?: { perf?: boolean }

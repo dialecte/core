@@ -13,7 +13,7 @@ import type { AnyDialecteConfig } from '@/types'
 
 /**
  * The project factory of a dialecte: every config, the default key, the dialecte's extensions
- * merged under the consumer's, and a fresh hooks instance per Project. It carries the declaration and names no store:
+ * merged with the consumer's (a method both define under one key is refused), and a fresh hooks instance per Project. It carries the declaration and names no store:
  * each Project it makes opens on the `storage` given to it, core's own or a kind an entry registers (SQLite storage
  * with `@dialecte/core/sqlite`, whose page tells once where its engine worker is). `destroyProject({ name, storage })`
  * deletes the dialecte's project of that name on that storage without opening it (one a store cannot open too).

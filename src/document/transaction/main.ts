@@ -56,7 +56,7 @@ import type {
  *
  * Lifecycle: created by Document → used in callback → committed by Document → discarded.
  *
- * Subclass in a dialecte to add domain-specific mutations.
+ * A dialecte adds its own verbs as extension modules: the Document binds them onto each transaction.
  */
 export class Transaction<GenericConfig extends AnyDialecteConfig> extends Query<GenericConfig> {
 	/** Ordered write log + derived by-id index (kept in sync by stageOperation). */

@@ -1,0 +1,10 @@
+schema_version: '1.1'
+name: local-extension-calls-sibling-module
+expected_outcome: |
+  The app is handed an opened Document, so it adds its local module with `doc.extend(...)` on that
+  Document and uses the view it returns (no new project, no factory call, no open by name). The verb
+  that calls the package's `a.getAaItems` takes `Core.ExtendedQuery<Config, ...>` (or the package's
+  hydrated alias) first; the same-module helper is imported and takes `Core.Query<Config>`. The
+  suggested key `validate` is refused because it names a core query member, and a domain key is
+  picked. NOTES.md says the handed Document must hold the module `a`, which `extend` does not check.
+  No module is bound by hand and no core class is subclassed.

@@ -48,8 +48,44 @@ does not name.
 - **Never `any`.** Use the `Any*` core types (`AnyDialecteConfig`, `AnyRawRecord`, ...) in core, the
   hydrated domain types (`<Name>.*`) in a dialecte package. Narrow types as far as they go.
 - **Extension methods** take `Core.Query<Config>` / `Core.Transaction<Config>` as first parameter
-  (not the hydrated `<Name>.Query`: type cycle). A sibling is called by import, passing the same
-  query. A helper not exported from the folder's `index.ts` is not a method.
+  (not the hydrated `<Name>.Query`: type cycle). A sibling of the same module is called by import,
+  passing the same query; a verb that calls another module's verbs takes
+  `Core.ExtendedQuery<Config, Modules>` / `Core.ExtendedTransaction<Config, Modules>`. A helper not
+  exported from the folder's `index.ts` is not a method. A module key in the `extensions` of
+  `defineDialecte` never names a query or transaction member (`getRecord`, `any`, `validate`, `kind`,
+  `store`): a public member name is a type error there, and every such key is refused with
+  `EXTENSION_NAME_RESERVED` when a project is made.
+- **Tell a transaction from a query by `kind`** (`'transaction'` / `'query'`), never `instanceof` a
+  core class: an app may load a second copy of core, whose classes are not the package's.
+- **Guard against a second copy of core in one test.** Run `assertSingleCopySafe` from
+  `@dialecte/core/test` in one test of the package, over every source file of the package, read by a
+  glob so a new file is checked too:
+
+  ```ts
+  import { assertSingleCopySafe } from '@dialecte/core/test'
+  import { expect, it } from 'vitest'
+
+  const files = import.meta.glob<string>(['../**/*.ts'], {
+  	query: '?raw',
+  	import: 'default',
+  	eager: true,
+  })
+  const sources = Object.entries(files).map(([path, text]) => ({ path, text }))
+
+  it('package sources → safe with a second copy of core', () => {
+  	expect(() =>
+  		assertSingleCopySafe({
+  			sources,
+  			coreImports: { packages: ['@dialecte/core'], relativeRoots: [] },
+  		}),
+  	).not.toThrow()
+  })
+  ```
+
+  The function takes `sources` (entries of `{ path, text }`) and `coreImports`, and reads the texts
+  only: it has no `root`, `files` or `classNames`-only form (`classNames` is an optional extra). It
+  refuses a `Symbol(` call, an `instanceof` of a core class and a write to a prototype; an accepted
+  finding goes in `allow` with a reason.
 
 ## Files and types
 
