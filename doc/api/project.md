@@ -607,7 +607,7 @@ if (error && isKnownDialecteError(error, { catalogues: [SQLITE_ERRORS] })) {
 
 Use `{ type: 'inMemory' }` for tests, demos, or UI placeholder documents that need a valid `Document` instance without IndexedDB.
 
-An in-memory project behaves as a SQLite one, held in memory: every project of a dialecte opened under a name in the same page (realm) reads and writes one state (two dialectes' projects of one name are two projects), so a project closed and opened again under its name finds its documents. `close()` keeps that state; `destroy()` frees it. A store closed by `close()` refuses every operation started after it with `STORE_CLOSED` until it is opened again, in memory as on IndexedDB; one already running completes. A project that is never destroyed keeps its memory until the page goes.
+An in-memory project behaves as a SQLite one, held in memory: every project of a dialecte opened under a name in the same page (realm) reads and writes one state (two dialectes' projects of one name are two projects), so a project closed and opened again under its name finds its documents. This holds **per copy of core**: a second copy of core in the page (a package that bundles its own) holds its own states, so the same name opens an empty, separate project there. Open documents through the Project you were handed. `close()` keeps that state; `destroy()` frees it. A store closed by `close()` refuses every operation started after it with `STORE_CLOSED` until it is opened again, in memory as on IndexedDB; one already running completes. A project that is never destroyed keeps its memory until the page goes.
 
 ```ts
 const project = await new Project({

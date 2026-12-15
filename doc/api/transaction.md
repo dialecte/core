@@ -388,27 +388,27 @@ await doc.transaction(async (tx) => {
 })
 ```
 
-## Subclassing
+## Adding verbs
 
-Add domain-specific mutations by extending `Transaction`:
-
-```ts
-class MyTransaction extends Transaction<MyConfig> {
-	async createAA(aRef: RefOrRecord<MyConfig, 'A'>, params: { aAA_1: string; bAA_1?: string }) {
-		return this.addChild(aRef, {
-			tagName: 'AA_1',
-			attributes: params,
-		})
-	}
-}
-```
-
-The `Document` subclass wires it in via `createTransaction()`:
+Write a domain mutation such as `createAA` as a function of `tx` in an extension module:
 
 ```ts
-class MyDocument extends Document<MyConfig> {
-	protected override createTransaction() {
-		return new MyTransaction(this.store, this.config, this.state)
-	}
+async function createAA(
+	tx: Transaction<MyConfig>,
+	aRef: RefOrRecord<MyConfig, 'A'>,
+	params: { aAA_1: string; bAA_1?: string },
+) {
+	return tx.addChild(aRef, {
+		tagName: 'AA_1',
+		attributes: params,
+	})
 }
+
+export const a = { transaction: { createAA } }
 ```
+
+Once the module is registered, the verb is called without its first argument: `await tx.a.createAA(aRef, { aAA_1: 'value' })`. See [Writing Extensions](/guide/extensions/).
+
+`tx.kind` is `'transaction'` (`'query'` on a query): read it, never use `instanceof`, because a second copy of core has its own classes.
+
+The `Transaction` constructor takes one object (`TransactionParams`) and is not for application code: a Document builds every transaction it hands out.

@@ -1,5 +1,5 @@
 ---
-description: API reference for the Document class - per-file entry point for query, transaction, prepare, DocumentState, cross-tab sync, and subclassing.
+description: API reference for the Document class - per-file entry point for query, transaction, prepare, DocumentState, cross-tab sync, and extend.
 ---
 
 # Document
@@ -181,23 +181,25 @@ await doc.destroy() // delete the database entirely
 
 The store is the project's, shared by every document of the project: once closed, every operation started through it - by this document or any other taken from the project before - is refused with `STORE_CLOSED`; one already running completes. Those documents stay refused: once the project is opened again, take them again with `project.openDocument`.
 
-## Subclassing
-
-A dialecte package typically subclasses `Document` to wire domain-specific `Query` and `Transaction`:
+## extend
 
 ```ts
-class SclDocument extends Document<SclConfig> {
-	protected override createQuery() {
-		return new SclQuery(this.store, this.config, this.documentId)
-	}
-
-	protected override createTransaction() {
-		return new SclTransaction(this.store, this.config, this.documentId, this.state, this.hooks)
-	}
-}
+extend<Added extends ExtensionModules>(
+	modules: Added,
+): Document<Config, MergeRegistry<Ext, MergedExtensions<Added>>>
 ```
 
-This makes `doc.query` return an `SclQuery` and `doc.transaction()` provide an `SclTransaction` - with all domain-specific methods available.
+Returns a **view** of the same document with `modules` added to its extensions, bound by this document's own copy of core. The view shares the document's state, channel, history, read epoch and transaction guard: a transaction started on the view while one runs on the base, or the reverse, throws `CONCURRENT_TRANSACTION`. The Document `extend` is called on is not changed, and `extend` on a view composes.
+
+It is synchronous and throws `EXTENSION_NAME_RESERVED` (a module key names a `Query` or `Transaction` member) or `EXTENSION_METHOD_COLLISION` (a method a module of the same key already holds).
+
+```ts
+const view = doc.extend({ a: { query: { getAaItems } } })
+
+await view.query.a.getAaItems()
+```
+
+A Document is made by a Project (`project.openDocument`): its constructor takes one object (`DocumentParams`) and is not for application code. Writing verbs, typing them and the limits of that typing are in [Writing Extensions](/guide/extensions/#when-you-are-handed-a-document).
 
 ## Typing a document with extensions
 
@@ -209,4 +211,6 @@ import type { ExtendedDocument } from '@dialecte/core'
 type MyDocument = ExtendedDocument<MyConfig, typeof MY_EXTENSION_MODULES>
 ```
 
-It resolves to `Document<Config, MergedExtensions<Modules>>` — the exact type the document factory returns, so it never drifts from the runtime shape. See [Writing Extensions → Naming the augmented document](/guide/extensions/#naming-the-augmented-document) for the full pattern, including how a config package hydrates it into a one-parameter `<Modules>`-only helper.
+`ExtendedDocument<Config, Modules>` resolves to `Document<Config, MergedExtensions<Modules>>` — the exact type the document factory returns, so it never drifts from the runtime shape. See [Writing Extensions → Naming the augmented document](/guide/extensions/#naming-the-augmented-document) for the full pattern, including how a config package hydrates it into a one-parameter `<Modules>`-only helper.
+
+`ExtendedQuery<Config, Modules>` and `ExtendedTransaction<Config, Modules>` name what a verb of a local extension module receives as its first parameter when it calls the verbs of other modules: core's verbs plus the groups of every module of `Modules`. See [Writing Extensions → Typing a local verb](/guide/extensions/#typing-a-local-verb).
