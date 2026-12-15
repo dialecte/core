@@ -706,6 +706,46 @@ the other stores it is reported skipped. `gate.holdNotices()` and `channel.drop(
 proves the notice was really held or the message really lost before it reads. Whatever a case leaves held is released
 before its projects close.
 
+## Guarding a package against a second copy of core: assertSingleCopySafe
+
+`assertSingleCopySafe` (from `@dialecte/core/test`) reads the source of a package that extends a dialecte and refuses the patterns that break when an app loads a second copy of core (see [Two copies of core](/guide/extensions/#two-copies-of-core)). One test in the package is enough:
+
+```ts
+import { assertSingleCopySafe } from '@dialecte/core/test'
+import { describe, expect, it } from 'vitest'
+
+const SOURCES = import.meta.glob<string>(['/src/**/*.ts', '!/src/**/*.test.ts'], {
+	query: '?raw',
+	import: 'default',
+	eager: true,
+})
+
+describe('the package against a second copy of core', () => {
+	it('its sources → no Symbol(, instanceof of a core class or prototype write', () => {
+		expect(() =>
+			assertSingleCopySafe({
+				sources: Object.entries(SOURCES).map(([path, text]) => ({ path, text })),
+				coreImports: { packages: ['@dialecte/core'], relativeRoots: [] },
+			}),
+		).not.toThrow()
+	})
+})
+```
+
+The params are `{ sources, coreImports, allow?, classNames? }`. `sources` is a `readonly { path: string; text: string }[]`, so the glob record is mapped as above; `coreImports.packages` names the packages (and their subpaths) core is imported from, `relativeRoots` the relative path prefixes that reach core's own code.
+
+It refuses:
+
+- a `Symbol(` call (`Symbol.for(` is fine);
+- an `instanceof` of a core class the file imports, by name, alias or namespace (`classNames`, default `Query`, `Transaction`, `Document` and `Project`);
+- a write to a prototype.
+
+Comments, strings and regular expression literals are not read. It reads text only: a local barrel that re-exports a core class is not followed.
+
+`allow` accepts a finding by file, rule (`'symbol'`, `'instanceof'` or `'prototype'`) and a substring of its line, with a reason. An entry with no reason, or one that matches nothing, is refused.
+
+The guard returns nothing and throws one `Error` that starts with `single-copy guard refused:` and lists one `file:line rule: text` per finding.
+
 ## Test definition
 
 The test definition follows a **Rule of 3** pattern - a deterministic, predictable tree structure designed for comprehensive testing.
@@ -908,6 +948,8 @@ await doc.transaction(async (tx) => {
 
 await project.destroy() // frees the state of its name
 ```
+
+The in-memory state belongs to the copy of core that opened it: a test of an extension package opens its documents through the Project it was given, never by name from a second copy of core.
 
 #### Non-writable placeholder
 

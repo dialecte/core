@@ -685,21 +685,33 @@ const parent = await doc.query.getRecord(someRef)
 const children = await doc.query.findDescendants(parent)
 ```
 
-## Subclassing
+## kind
 
-Add domain-specific queries by extending `Query`:
+`query.kind` is `'query'` on a query and `'transaction'` on a transaction (a `Transaction` is a `Query`). Read it to tell them apart, never use `instanceof`: a second copy of core has its own classes.
 
 ```ts
-class MyQuery extends Query<MyConfig> {
-	async getAllA() {
-		return this.getRecordsByTagName('A')
-	}
-
-	async getChildrenAA(a: RefOrRecord<MyConfig, 'A'>) {
-		const results = await this.findDescendants(a, { tagName: 'AA_1' })
-		return results.AA_1
-	}
+if (query.kind === 'transaction') {
+	// inside a transaction
 }
 ```
 
-Domain queries have access to `this.context` and can call the same FP functions used by the core methods.
+## Adding verbs
+
+Write a domain query as a function of `query` in an extension module:
+
+```ts
+async function getAllA(query: Query<MyConfig>) {
+	return query.getRecordsByTagName('A')
+}
+
+async function getChildrenAA(query: Query<MyConfig>, a: RefOrRecord<MyConfig, 'A'>) {
+	const results = await query.findDescendants(a, { collect: 'AA_1' })
+	return results.AA_1
+}
+
+export const a = { query: { getAllA, getChildrenAA } }
+```
+
+Once the module is registered, the verbs are called without their first argument: `await doc.query.a.getAllA()`. See [Writing Extensions](/guide/extensions/).
+
+The `Query` constructor takes one object (`QueryParams`: `store`, `dialecteConfig`, `documentId`, and optional `perf` and `reads`) and is not for application code: a Document builds every query it hands out.

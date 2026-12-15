@@ -65,7 +65,7 @@ A **dialecte** is a thin package that combines three things:
 
 1. **A generated definition** — produced by `@dialecte/create` from your XSD. Captures every element, attribute, namespace, parent–child rule, and cardinality, and the types an element may name with `xsi:type`.
 2. **A config object** — wraps the definition and wires it into `@dialecte/core`.
-3. **Domain-specific subclasses** _(optional)_ — extend `Query` and `Transaction` with typed domain methods. This is what graduates a config into a genuine DSL.
+3. **Extension modules** _(optional)_ — plain functions grouped as `{ query, transaction }`; the Document binds them onto every query and transaction. This is what graduates a config into a genuine DSL.
 4. **Hooks** _(optional)_ — lifecycle callbacks that run during import and export, letting you enforce invariants or enrich elements as they flow through the pipeline.
 
 The result is a self-contained DSL package. Consumers import it and get a typed API that knows your XML dialect by heart:
@@ -81,9 +81,9 @@ const sections = await doc.query.findDescendants(root, {
 	attributes: { name: 'Intro' },
 })
 
-// Domain method on a custom SclTransaction
+// A verb from an extension module
 await doc.transaction(async (tx) => {
-	await tx.publishTo(section, { target })
+	await tx.a.createAA(aRef, { aAA_1: 'value' })
 })
 ```
 
@@ -91,26 +91,28 @@ await doc.transaction(async (tx) => {
 
 ### Extensions — shaping the DSL
 
-Domain-specific methods are added by subclassing `Query` or `Transaction`. The `Document` subclass overrides `createQuery()` and `createTransaction()` to return the domain-specific versions:
+Domain-specific methods are added as extension modules: plain functions whose first argument is the query or the transaction. The Document builds every query and transaction and binds the modules onto them:
 
 ```ts
-// @dialecte/scl — domain query
-class SclQuery extends Query<SclConfig> {
-	async getVoltageLevels(substationRef: Ref<SclConfig, 'Substation'>) {
-		return this.findDescendants(substationRef, { tagName: 'VoltageLevel' })
-	}
+async function getAllA(query: Query<MyConfig>) {
+	return query.getRecordsByTagName('A')
 }
 
-// @dialecte/scl — domain transaction
-class SclTransaction extends Transaction<SclConfig> {
-	async createBay(voltageLevelRef: Ref<SclConfig, 'VoltageLevel'>, params: BayParams) {
-		return this.addChild(voltageLevelRef, {
-			tagName: 'Bay',
-			attributes: params,
-		})
-	}
+async function createAA(
+	tx: Transaction<MyConfig>,
+	aRef: RefOrRecord<MyConfig, 'A'>,
+	params: { aAA_1: string; bAA_1?: string },
+) {
+	return tx.addChild(aRef, {
+		tagName: 'AA_1',
+		attributes: params,
+	})
 }
+
+export const a = { query: { getAllA }, transaction: { createAA } }
 ```
+
+Callers see the verbs without their first argument: `doc.query.a.getAllA()` and `tx.a.createAA(aRef, params)`. See [Writing Extensions](/guide/extensions/).
 
 ### Hooks — lifecycle control
 

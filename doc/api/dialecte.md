@@ -25,14 +25,14 @@ export const SCL_DIALECTE = defineDialecte({
 
 **`DefineDialecteParams`**
 
-| Param              | Type                                | Description                                                                                                                                                             |
-| ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`               | `string`                            | The dialecte's identity: the engine stores it with each project it opens, so a project opens with the dialecte it was made with.                                        |
-| `version`          | `string`                            | The dialecte package's version: a client and the engine it talks to must run the same one.                                                                              |
-| `configs`          | `Record<string, AnyDialecteConfig>` | Every config of the dialecte, under the keys `configKey` names them by. A dialecte with two document kinds (nsd: `nsd` and `nsdoc`) declares both.                      |
-| `defaultConfigKey` | key of `configs`                    | The config a document gets when it names none. Must be one of `configs`: otherwise `UNKNOWN_CONFIG_KEY` (D7001) is thrown at declaration time.                          |
-| `extensions`       | `ExtensionModules` (optional)       | The dialecte's own extension modules, merged under the ones a consumer adds per project (see [Writing Extensions](/guide/extensions/)). Defaults to none.               |
-| `createHooks`      | `() => DialecteHooks` (optional)    | Makes the dialecte's hooks, IO and transaction. Called once per Project and once per engine, so the state a hook keeps belongs to that one owner. Defaults to no hooks. |
+| Param              | Type                                | Description                                                                                                                                                                                                                                                                                               |
+| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | `string`                            | The dialecte's identity: the engine stores it with each project it opens, so a project opens with the dialecte it was made with.                                                                                                                                                                          |
+| `version`          | `string`                            | The dialecte package's version: a client and the engine it talks to must run the same one.                                                                                                                                                                                                                |
+| `configs`          | `Record<string, AnyDialecteConfig>` | Every config of the dialecte, under the keys `configKey` names them by. A dialecte with two document kinds (nsd: `nsd` and `nsdoc`) declares both.                                                                                                                                                        |
+| `defaultConfigKey` | key of `configs`                    | The config a document gets when it names none. Must be one of `configs`: otherwise `UNKNOWN_CONFIG_KEY` (D7001) is thrown at declaration time.                                                                                                                                                            |
+| `extensions`       | `ExtensionModules` (optional)       | The dialecte's own extension modules, merged with the ones a consumer adds per project: a same-named method of one module key throws `EXTENSION_METHOD_COLLISION`, a key naming a query or transaction member `EXTENSION_NAME_RESERVED` (see [Writing Extensions](/guide/extensions/)). Defaults to none. |
+| `createHooks`      | `() => DialecteHooks` (optional)    | Makes the dialecte's hooks, IO and transaction. Called once per Project and once per engine, so the state a hook keeps belongs to that one owner. Defaults to no hooks.                                                                                                                                   |
 
 **Returns** a frozen `DialecteDeclaration`: the same fields, `extensions` and `createHooks` always present.
 
@@ -73,13 +73,13 @@ export const createSclProject = createProjectFactory({ dialecte: SCL_DIALECTE })
 const project = await createSclProject({ extensions: myModules }).open('my-project')
 ```
 
-The factory makes a `Project` with every config of the declaration, its default key, its extensions merged under the consumer's and a fresh hooks instance per project. Per call, a consumer chooses only what is its own:
+The factory makes a `Project` with every config of the declaration, its default key, its extensions merged with the consumer's and a fresh hooks instance per project. Per call, a consumer chooses only what is its own:
 
-| Param        | Type                 | Description                                             |
-| ------------ | -------------------- | ------------------------------------------------------- |
-| `storage`    | `StorageParam`       | Defaults to the local store.                            |
-| `extensions` | `ExtensionModules`   | The consumer's own modules, merged over the dialecte's. |
-| `dev`        | `{ perf?: boolean }` | Project dev options (see [Project](/api/project)).      |
+| Param        | Type                 | Description                                                                                                                                                                                              |
+| ------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storage`    | `StorageParam`       | Defaults to the local store.                                                                                                                                                                             |
+| `extensions` | `ExtensionModules`   | The consumer's own modules, merged with the dialecte's: a same-named method of one module key throws `EXTENSION_METHOD_COLLISION`, a key naming a query or transaction member `EXTENSION_NAME_RESERVED`. |
+| `dev`        | `{ perf?: boolean }` | Project dev options (see [Project](/api/project)).                                                                                                                                                       |
 
 The factory carries what it was made with, `createSclProject.dialecte`, and names no store and no engine: it is the same whatever storage a project opens on. `createSclProject.destroyProject({ name, storage })` deletes the dialecte's project of that name on that storage without opening it: the store of that kind is resolved for the dialecte, as an `open` would, and destroyed - any kind, core's own (`local`, `inMemory`, `custom`) or a registered one (on `sqlite`, an `outdated` or `lost` project too: see [SQLite storage](/api/project#sqlite-storage)). The storage is the caller's choice, never implied.
 

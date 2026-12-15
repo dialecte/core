@@ -72,7 +72,7 @@ type StorageParam =
 
 ## Extensions
 
-The `extensions` constructor param accepts `{ base?, custom? }` — each is an `ExtensionModules` record mapping module names to `{ query?, transaction? }` objects. Core merges them and throws `DialecteError` (D6001) on method name collisions. See [Writing Extensions](/guide/extensions/) for the authoring guide.
+The `extensions` constructor param accepts `{ base?, custom? }` — each is an `ExtensionModules` record mapping module names to `{ query?, transaction? }` objects. Core merges them and throws `DialecteError` (D6001) on method name collisions, and (D6002) on a module key that names a `Query` or `Transaction` member. A Document handed to you takes more modules with `doc.extend` ([Document](/api/document#extend)). See [Writing Extensions](/guide/extensions/) for the authoring guide.
 
 ## Further reading
 

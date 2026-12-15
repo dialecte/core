@@ -1,5 +1,5 @@
 ---
-description: How to write and register domain-specific extensions for a dialecte. Extensions are plain functions bound onto the Query/Transaction instances, making methods like doc.query.history.getSortedHitems() available with full type safety.
+description: How to write and register domain-specific extensions for a dialecte. Extensions are plain functions bound onto the Query/Transaction instances, making methods like doc.query.a.getAaItems() available with full type safety.
 ---
 
 # Writing Extensions
@@ -8,9 +8,9 @@ Extensions add domain-specific methods as plain functions registered under a nam
 
 ## How it works
 
-1. **Write functions** — plain async functions whose first argument is `Scl.Query` or `Scl.Transaction`
+1. **Write functions** — plain async functions whose first argument is the dialecte's `Query` or `Transaction` type
 2. **Bundle into a module** — gather related functions into `{ query, transaction }` objects
-3. **Register** — collect named modules into a plain object: `{ history, dataModel, ... }`
+3. **Register** — collect named modules into a plain object: `{ a, b, ... }`
 4. **Wire** — pass the result as `extensions` to the dialecte's declaration (`defineDialecte`)
 
 The `Document` binds them onto each `Query`/`Transaction` instance automatically. No subclassing needed.
@@ -32,7 +32,7 @@ type Query = Document<TestDialecteConfig>['query']
 export async function getAaItems(query: Query): Promise<void> {}
 ```
 
-**Calling sibling extensions** — import the function directly, passing `query` through:
+**Calling sibling functions of the same module** — import the function directly, passing `query` through. The first parameter keeps core's `Query` / `Transaction` type:
 
 ```ts
 import { getAaItems } from './get-aa-items'
@@ -46,6 +46,8 @@ export async function getLatestAaItem(query: Query): Promise<void> {
 	await getAaItems(query)
 }
 ```
+
+A function that calls **another module's bound verbs** (`query.a.getAaItems()`, from the dialecte or from another local module) takes `ExtendedQuery` / `ExtendedTransaction` instead: see [Typing a local verb](#typing-a-local-verb).
 
 **Transaction extension** (`a/transaction/add-aa-item.ts`):
 
@@ -121,6 +123,12 @@ import { b } from './b'
 export const MY_EXTENSION_MODULES = { a, b }
 ```
 
+### Module keys
+
+A module key must not name any member of a `Query` or a `Transaction`: a verb (`getRecord`, `addChild`), `any`, `validate`, `perf`, `kind`, an internal field (`store`, `reads`, `readScoped`, `readEpoch`, ...) or a name of `Object.prototype` (`toString`, `constructor`). Such a key is refused with `EXTENSION_NAME_RESERVED` (D6002), when the project is made and when `doc.extend` is called. Register the module under another key.
+
+The set of refused names is read from a built query and a built transaction each time, so a name that becomes a member in a later release is refused from then on. Pick a key from your domain (`inventory`, not `store`).
+
 ## Wiring into a dialecte
 
 The modules go in the dialecte's declaration; the project factory core derives from it merges them into every project (see [Dialecte declaration](/api/dialecte)):
@@ -146,7 +154,7 @@ export const createMyProject = createProjectFactory({ dialecte: MY_DIALECTE })
 
 ## Letting consumers add their own extensions
 
-The factory takes the consumer's modules as `extensions`. Core merges the dialecte's and the consumer's at the function level. If both share the same module key (e.g. both define `a`), their methods are merged — but a `DialecteError` is thrown if the same function name appears in both groups.
+The factory takes the consumer's modules as `extensions`. Core merges the dialecte's and the consumer's at the function level. If both share the same module key (e.g. both define `a`), their methods are merged — but a `DialecteError` (`EXTENSION_METHOD_COLLISION`, D6001) is thrown if the same function name appears in both groups. It is thrown when the project is made, or when `doc.extend` adds a method that a module of the same key already holds.
 
 Consumers pass their own modules without importing core:
 
@@ -185,8 +193,9 @@ TypeScript infers the full extension shape from the extension modules object:
 - Nested sub-groups are preserved: `doc.query.a.aa.getItems` is typed with the exact function registered at that path
 - The `query` first-arg is stripped from each function's public signature, at every depth
 - Unknown group names and invalid argument types are caught at compile time
+- A view made by `doc.extend(modules)` is typed `Document<Config, MergeRegistry<Ext, MergedExtensions<Added>>>`, assignable to `ExtendedDocument<Config, Base & Added>`
 
-**Collision rule** — when `base` and `custom` share the same module key, their methods are merged at the function level. If the same function name appears in both, a `DialecteError` (`EXTENSION_METHOD_COLLISION`) is thrown immediately at document open time. Collision is never silently ignored.
+**Collision rule** — when `base` and `custom` share the same module key, their methods are merged at the function level. If the same function name appears in both, a `DialecteError` (`EXTENSION_METHOD_COLLISION`) is thrown when the project is made, or when `doc.extend` adds the method. Collision is never silently ignored.
 
 ## Naming the augmented document
 
@@ -232,8 +241,18 @@ export namespace My {
 	/** A document with the base modules plus the caller's custom modules. */
 	export type ExtendedDocument<Custom extends Core.ExtensionModules = Record<never, never>> =
 		Core.ExtendedDocument<MyConfig, BaseModules & Custom>
+
+	/** The query a local verb receives: core, the base modules and the caller's custom modules. */
+	export type ExtendedQuery<Custom extends Core.ExtensionModules = Record<never, never>> =
+		Core.ExtendedQuery<MyConfig, BaseModules & Custom>
+
+	/** The transaction a local verb receives. */
+	export type ExtendedTransaction<Custom extends Core.ExtensionModules = Record<never, never>> =
+		Core.ExtendedTransaction<MyConfig, BaseModules & Custom>
 }
 ```
+
+`ExtendedQuery<Custom>` and `ExtendedTransaction<Custom>` name the first parameter of a verb that calls the verbs of sibling modules, the way `ExtendedDocument<Custom>` names a document.
 
 Downstream code — in any framework, or none — then writes:
 
@@ -252,7 +271,7 @@ This keeps a single source of truth: the augmentation logic lives once in core's
 
 ## Extending a dialecte at the consumption site
 
-The most common place to use this is **not inside a dialecte** — it's in an application that _consumes_ one. When your app depends on a published dialecte and needs its own domain methods with full type support, you don't fork or patch the dialecte package. You register **local** extension modules alongside it and name the augmented document with the config's hydrated `ExtendedDocument<Modules>` helper.
+The most common place to use this is **not inside a dialecte** — it's in an application that _consumes_ one. When your app depends on a published dialecte and needs its own domain methods with full type support, you don't fork or patch the dialecte package. You register **local** extension modules alongside it, in the project's `extensions` or with `doc.extend` on a Document you were handed, and name the augmented document with the config's hydrated `ExtendedDocument<Modules>` helper.
 
 The key is to write those local extensions in the **exact same folder structure a real dialecte extension uses** — plain `(query | tx, …args)` functions, grouped into `{ query, transaction }` modules — so the code is shaped like something that could already live inside the dialecte:
 
@@ -276,6 +295,84 @@ export const LOCAL_MODULES = { local }
 export type LocalDocument = My.ExtendedDocument<typeof LOCAL_MODULES>
 ```
 
+### When you are handed a Document
+
+An app often receives a Document made elsewhere. `doc.extend(modules)` answers a **view** of the same document with the modules added, bound by the document's own copy of core:
+
+Here `LOCAL_MODULES` is the module record defined under "Typing a local verb" below.
+
+```ts
+const view = doc.extend(LOCAL_MODULES)
+
+await view.query.b.countAaItems({ ref })
+await view.transaction((tx) => tx.b.addAaItemCounted({ ref, aAA_1: 'v' }))
+```
+
+- The view shares the base's state, channel, history and read epoch. The base is not changed, and `extend` on a view composes.
+- A transaction started on the view while one runs on the base, or the reverse, throws `CONCURRENT_TRANSACTION`.
+- On a store with versioned reads, a module verb called through the view shares one read scope for the call, as the project's own modules do.
+- `tx.<module>` holds the module's query and transaction groups merged per top-level key.
+- `extend` is synchronous. It throws `EXTENSION_NAME_RESERVED` for a reserved key (see [Module keys](#module-keys)) and `EXTENSION_METHOD_COLLISION` for a method a module of the same key already holds.
+
+### Typing a local verb
+
+A verb that calls core verbs only takes core's `Query<Config>` / `Transaction<Config>`. A verb that calls another module's verbs takes `ExtendedQuery<Config, Modules>` / `ExtendedTransaction<Config, Modules>`, `Modules` being the modules it needs. Annotate its parameters with them:
+
+```ts
+import type { ExtendedQuery, ExtendedTransaction, Query, Ref, Transaction } from '@dialecte/core'
+import type { TestDialecteConfig } from '@dialecte/core/test'
+
+type Config = TestDialecteConfig
+
+async function getAaItems(query: Query<Config>, params: { ref: Ref<Config, 'A'> }) {
+	const found = await query.findDescendants(params.ref, { collect: 'AA_1' })
+	return found.AA_1
+}
+
+async function addAaItem(
+	tx: Transaction<Config>,
+	params: { ref: Ref<Config, 'A'>; aAA_1: string },
+) {
+	return tx.addChild(params.ref, { tagName: 'AA_1', attributes: { aAA_1: params.aAA_1 } })
+}
+
+const A_MODULES = { a: { query: { getAaItems }, transaction: { addAaItem } } }
+
+// calls the verbs of module `a`: typed with the modules it needs
+async function countAaItems(
+	query: ExtendedQuery<Config, typeof A_MODULES>,
+	params: { ref: Ref<Config, 'A'> },
+): Promise<number> {
+	const items = await query.a.getAaItems(params)
+	return items.length
+}
+
+async function addAaItemCounted(
+	tx: ExtendedTransaction<Config, typeof A_MODULES>,
+	params: { ref: Ref<Config, 'A'>; aAA_1: string },
+): Promise<number> {
+	await tx.a.addAaItem(params)
+	const items = await tx.a.getAaItems(params)
+	return items.length
+}
+
+export const LOCAL_MODULES = { b: { query: { countAaItems }, transaction: { addAaItemCounted } } }
+```
+
+Handed a document that holds `a`, the app extends it with `LOCAL_MODULES`, and the view is assignable to `ExtendedDocument<Config, typeof A_MODULES & typeof LOCAL_MODULES>`.
+
+### What the types do not check
+
+The first parameter of a verb is registered as `any`, so `extend` accepts a module whose verb assumes a group the Document does not hold. Extending `LOCAL_MODULES` onto a Document without `a` compiles, and the call fails at run time:
+
+```ts
+const view = doc.extend(LOCAL_MODULES) // `doc` holds no module `a`: compiles
+
+await view.query.b.countAaItems({ ref }) // TypeError: Cannot read properties of undefined (reading 'getAaItems')
+```
+
+Extend with the modules a verb needs: nothing else checks it.
+
 ### Put a service layer between the document and the rest of the app
 
 The extension functions are your **business logic**; the UI, stores, and state around them are **consumption**. Route every `doc.query.*` / `doc.transaction(...)` call through a thin **service layer** so the document-access boundary lives in exactly one place:
@@ -298,16 +395,37 @@ Because the local extension is written exactly like a real dialecte extension an
 - **Self-contained** — the `dialecte-extension/` folder and its service layer depend only on the dialecte, not on the surrounding framework or app.
 - **Extractable & promotable** — if the methods prove broadly useful, lift the folder **into the dialecte itself** and ship it as a `base` module. Nothing at the call sites changes: `tx.local.addAaItem(...)` reads identically whether `local` is a consumer-side module or a promoted built-in.
 
+## Two copies of core
+
+An app and an extension package can each load a copy of core. A class, a `Symbol(` and a module-level registry exist once per copy, so code written for one copy must not depend on them being shared. Core itself takes this into account:
+
+- `kind` tells a query from a transaction: read it, never use `instanceof` (`query.kind === 'transaction'`).
+- Shared keys are made with `Symbol.for`.
+- An error is recognised by its shape (`toDialecteError`), not by a class.
+- Storage kinds are shared through a versioned registry.
+
+**What stays per copy: the in-memory databases.** A second copy that opens an in-memory project by name sees its own, empty one. Open documents through the Project you were handed; a second copy never opens a project by name.
+
+`assertSingleCopySafe` refuses, in one test of the package, the source patterns that break under a second copy: see [Guarding a package against a second copy of core](/guide/development/testing#guarding-a-package-against-a-second-copy-of-core-assertsinglecopysafe).
+
 ## Testing extension functions in isolation
 
-Use `bindExtensions` to apply a module map onto a raw `Query` or `Transaction` instance without going through `Document`. Useful for unit tests that target a single extension function.
+A verb is a plain function, so call it with the query or the transaction as its first argument. The Document comes from an [in-memory project](/guide/development/testing#in-memory-projects):
 
 ```ts
-import { bindExtensions } from '@dialecte/core'
-
-const bound = bindExtensions({ a: aQueries }, query)
-await bound.a.getAaItems()
+await getAaItems(doc.query)
+await doc.transaction((tx) => addAaItem(tx, { aAA_1: 'v' }))
 ```
+
+Or test the bound method on a view of the document:
+
+```ts
+const view = doc.extend({ a })
+
+await view.query.a.getAaItems()
+```
+
+A verb that calls sibling modules needs a view that holds them (see [What the types do not check](#what-the-types-do-not-check)).
 
 The bound shape strips the first `query`/`tx` argument from each function. The exposed signature is described by the `OmitFirstArg<F>` helper:
 
