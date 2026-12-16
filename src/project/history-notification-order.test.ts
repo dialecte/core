@@ -130,7 +130,7 @@ it('an older history read finishes while a newer read is pending → subscribers
 		configs: { default: TEST_DIALECTE_CONFIG },
 		storage: { type: 'inMemory' },
 	}).open(name)
-	const store = new InMemoryStore(name, {
+	const store: Store = new InMemoryStore(name, {
 		runtime: { configs: { default: TEST_DIALECTE_CONFIG }, defaultConfigKey: 'default' },
 	})
 	const reader = new Project({
@@ -148,18 +148,18 @@ it('an older history read finishes while a newer read is pending → subscribers
 	const documentId = await writer.initEmptyDocument()
 	await reader.open(name)
 	const document = reader.openDocument(documentId)
-	const observations: Array<{ canUndo: boolean; canRedo: boolean }> = []
-	document.subscribe(function readHistory() {
+	const observations: Array<{ terminal: boolean; canUndo: boolean; canRedo: boolean }> = []
+	document.subscribe(function readHistory(terminal) {
 		const entry = reader.state.documents.get(documentId)
-		if (entry) observations.push({ canUndo: entry.canUndo, canRedo: entry.canRedo })
+		if (entry) observations.push({ terminal, canUndo: entry.canUndo, canRedo: entry.canRedo })
 	})
 
 	const olderReadStarted = Promise.withResolvers<void>()
 	const newerReadStarted = Promise.withResolvers<void>()
 	const getHistoryStatus = store.getHistoryStatus.bind(store)
 	let reads = 0
-	async function delayRead<T>(answer: Promise<T>): Promise<T> {
-		const status = await answer
+	store.getHistoryStatus = async function delayUnversionedRead(id) {
+		const { canUndo, canRedo } = await getHistoryStatus(id)
 		reads += 1
 		if (reads === 1) {
 			olderReadStarted.resolve()
@@ -168,10 +168,7 @@ it('an older history read finishes while a newer read is pending → subscribers
 			newerReadStarted.resolve()
 			await releaseNewerRead.promise
 		}
-		return status
-	}
-	store.getHistoryStatus = function delayUnversionedRead(id) {
-		return delayRead(getHistoryStatus(id))
+		return { canUndo, canRedo }
 	}
 
 	await writer.openDocument(documentId).transaction(async function addChild(tx) {
@@ -181,13 +178,25 @@ it('an older history read finishes while a newer read is pending → subscribers
 	await olderReadStarted.promise
 	await writer.undo(documentId)
 	await newerReadStarted.promise
+	const beforeOlderReadCompletion = observations.length
 	releaseOlderRead.resolve()
 	await vi.waitFor(function olderReadNotified() {
-		expect(observations).toContainEqual({ canUndo: true, canRedo: false })
+		expect(observations.length).toBeGreaterThan(beforeOlderReadCompletion)
 	})
+	expect(observations.at(-1)).toMatchObject({
+		terminal: true,
+		canUndo: true,
+		canRedo: false,
+	})
+	const beforeNewerReadCompletion = observations.length
 	releaseNewerRead.resolve()
 	await vi.waitFor(function newerReadNotified() {
-		expect(observations.at(-1)).toEqual({ canUndo: false, canRedo: true })
+		expect(observations.length).toBeGreaterThan(beforeNewerReadCompletion)
+	})
+	expect(observations.at(-1)).toMatchObject({
+		terminal: true,
+		canUndo: false,
+		canRedo: true,
 	})
 })
 

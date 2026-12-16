@@ -74,6 +74,8 @@ export type HistoryReadState = {
 	issued: number
 	applied: number
 	version?: StoreVersion
+	announcedVersion?: StoreVersion
+	announcedSequence?: number
 }
 
 /**

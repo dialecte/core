@@ -167,7 +167,7 @@ describe('DexieStore - a request after an await, the zone of its transaction los
 		try {
 			const status = await settled(store.getHistoryStatus('a'))
 			expect({ status, lost: zone.lost() }).toEqual({
-				status: { answer: { canUndo: true, canRedo: false } },
+				status: { answer: expect.objectContaining({ canUndo: true, canRedo: false }) },
 				lost: true,
 			})
 		} finally {

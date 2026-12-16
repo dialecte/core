@@ -496,7 +496,7 @@ const bulkWrites: StoreContractCases = {
 			const changeLogDoc1 = await store.getChangeLog('doc-1')
 			expect(changeLogDoc1).toEqual([])
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: false, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: false, canRedo: false })
 			await store.undo({ documentId: 'doc-1', changeId: 'undo-1' })
 			const recordCountDoc1 = await store.count('doc-1')
 			expect(recordCountDoc1).toBe(2)
@@ -625,16 +625,16 @@ const history: StoreContractCases = {
 		act: async ({ store }) => {
 			await store.registerDocument(makeDocument())
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: false, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: false, canRedo: false })
 			await commit({ store, documentId: 'doc-1', creates: [makeRecord({ id: 'r1' })] })
 			const historyStatusDoc1AfterCommit = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1AfterCommit).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1AfterCommit).toMatchObject({ canUndo: true, canRedo: false })
 			await store.undo({ documentId: 'doc-1', changeId: 'undo-1' })
 			const historyStatusDoc1AfterUndo = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1AfterUndo).toEqual({ canUndo: false, canRedo: true })
+			expect(historyStatusDoc1AfterUndo).toMatchObject({ canUndo: false, canRedo: true })
 			await store.redo({ documentId: 'doc-1', changeId: 'redo-1' })
 			const historyStatusDoc1AfterRedo = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1AfterRedo).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1AfterRedo).toMatchObject({ canUndo: true, canRedo: false })
 		},
 	},
 	'a commit after an undo drops the redo future': {
@@ -645,7 +645,7 @@ const history: StoreContractCases = {
 			await store.undo({ documentId: 'doc-1', changeId: 'undo-1' })
 			await commit({ store, documentId: 'doc-1', creates: [makeRecord({ id: 'r3' })] })
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: true, canRedo: false })
 			const log = await store.getChangeLog('doc-1')
 			expect(log.map((entry) => entry.operations.creates[0]?.id)).toEqual(['r1', 'r3'])
 			await store.redo({ documentId: 'doc-1', changeId: 'redo-1' })
@@ -733,7 +733,7 @@ const history: StoreContractCases = {
 			const changeLogDoc1 = await store.getChangeLog('doc-1')
 			expect(changeLogDoc1.map((entry) => entry.writeId)).toEqual(['w2'])
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: true, canRedo: false })
 		},
 	},
 	'a refused commit asked by its id → not-applied': {
@@ -983,7 +983,7 @@ const history: StoreContractCases = {
 			const recordRb = await store.get('rb', 'b')
 			expect(recordRb).toBeDefined()
 			const historyStatusB = await store.getHistoryStatus('b')
-			expect(historyStatusB).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusB).toMatchObject({ canUndo: true, canRedo: false })
 		},
 	},
 }
@@ -1008,7 +1008,7 @@ const reopen: StoreContractCases = {
 			await commit({ store, documentId: 'doc-1', creates: [makeRecord({ id: 'r1' })] })
 			const reopened = await reopen()
 			const historyStatusDoc1 = await reopened.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: true, canRedo: false })
 			await reopened.undo({ documentId: 'doc-1', changeId: 'undo-1' })
 			const recordR1 = await reopened.get('r1', 'doc-1')
 			expect(recordR1).toBeUndefined()
@@ -1460,7 +1460,7 @@ const nonJsonWrites: StoreContractCases = Object.fromEntries(
 					expect(recordCountDoc1AfterRefusal).toBe(1)
 					if (keepsHistory) {
 						const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-						expect(historyStatusDoc1).toEqual({
+						expect(historyStatusDoc1).toMatchObject({
 							canUndo: false,
 							canRedo: false,
 						})
@@ -1528,7 +1528,7 @@ const rejectedWrites: StoreContractCases = {
 			const changeLogDoc1 = await store.getChangeLog('doc-1')
 			expect(changeLogDoc1).toEqual([])
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: false, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: false, canRedo: false })
 		},
 	},
 	'a bulk write holding one id twice is rejected and nothing of it lands': {
@@ -2192,7 +2192,10 @@ const readsOfAbsentDocument: Record<string, AbsentDocumentRead> = {
 	},
 	'getHistoryStatus reads neither undo nor redo': {
 		needs: ['history'],
-		read: (store) => store.getHistoryStatus('nope'),
+		read: async (store) => {
+			const { canUndo, canRedo } = await store.getHistoryStatus('nope')
+			return { canUndo, canRedo }
+		},
 		expected: { canUndo: false, canRedo: false },
 	},
 	'getBlobsByDocument reads []': {
@@ -2277,7 +2280,7 @@ const removedDocument: StoreContractCases = {
 			const changeLogDoc1 = await store.getChangeLog('doc-1')
 			expect(changeLogDoc1).toEqual([])
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: false, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: false, canRedo: false })
 			await store.undo({ documentId: 'doc-1', changeId: 'undo-1' })
 			await store.redo({ documentId: 'doc-1', changeId: 'redo-1' })
 			const recordsDoc1 = await store.getByDocumentId('doc-1')
@@ -2332,7 +2335,7 @@ const duringImport: StoreContractCases = {
 				const recordRbAfterImport = await store.get('rb', 'b')
 				expect(recordRbAfterImport?.value).toBe('edited')
 				const historyStatusB = await store.getHistoryStatus('b')
-				expect(historyStatusB).toEqual({ canUndo: true, canRedo: false })
+				expect(historyStatusB).toMatchObject({ canUndo: true, canRedo: false })
 				const documentRecord = await store.getDocument(record.id)
 				expect(documentRecord?.status).toBe('ready')
 				await expectSessionSeen({ store, documentId: record.id, count: 1 })
@@ -3050,12 +3053,12 @@ const oneState: StoreContractCases = {
 			const recordR1 = await other.get('r1', 'doc-1')
 			expect(recordR1).toEqual(makeRecord({ id: 'r1' }))
 			const historyStatusDoc1 = await other.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: true, canRedo: false })
 			await other.undo({ documentId: 'doc-1', changeId: 'undo-1' })
 			const recordR1AfterUndo = await store.get('r1', 'doc-1')
 			expect(recordR1AfterUndo).toBeUndefined()
 			const historyStatusDoc1AfterUndo = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1AfterUndo).toEqual({ canUndo: false, canRedo: true })
+			expect(historyStatusDoc1AfterUndo).toMatchObject({ canUndo: false, canRedo: true })
 		},
 	},
 	'a write through one connection is refused the ids another connection took': {
@@ -3808,7 +3811,7 @@ const OPERATIONS_IN_FLIGHT: Record<string, OperationInFlight> = {
 		run: (store) => commit({ store, documentId: 'doc-1', creates: [makeRecord({ id: 'r9' })] }),
 		expected: async (store) => {
 			const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-			expect(historyStatusDoc1).toEqual({ canUndo: true, canRedo: false })
+			expect(historyStatusDoc1).toMatchObject({ canUndo: true, canRedo: false })
 		},
 	},
 	undo: {
@@ -3958,7 +3961,7 @@ const closedStore: StoreContractCases = {
 					const recordsDoc1 = await store.getByDocumentId('doc-1')
 					expect(recordsDoc1).toEqual([makeRecord({ id: 'r1' })])
 					const historyStatusDoc1 = await store.getHistoryStatus('doc-1')
-					expect(historyStatusDoc1).toEqual({ canUndo: true, canRedo: false })
+					expect(historyStatusDoc1).toMatchObject({ canUndo: true, canRedo: false })
 					const standaloneBlobs = await store.getStandaloneBlobs()
 					expect(standaloneBlobs.map((entry) => entry.id)).toEqual(['b1'])
 				},

@@ -33,10 +33,10 @@ it('a history read from before resync finishes while resync reads → stale avai
 	})
 	const documentId = await writer.initEmptyDocument()
 	await reader.open(name)
-	const observations: Array<{ canUndo: boolean; canRedo: boolean }> = []
-	reader.openDocument(documentId).subscribe(function readHistory() {
+	const observations: Array<{ terminal: boolean; canUndo: boolean; canRedo: boolean }> = []
+	reader.openDocument(documentId).subscribe(function readHistory(terminal) {
 		const entry = reader.state.documents.get(documentId)
-		if (entry) observations.push({ canUndo: entry.canUndo, canRedo: entry.canRedo })
+		if (entry) observations.push({ terminal, canUndo: entry.canUndo, canRedo: entry.canRedo })
 	})
 	await writer.openDocument(documentId).transaction(async function addChild(tx) {
 		const root = await tx.getRoot()
@@ -60,13 +60,24 @@ it('a history read from before resync finishes while resync reads → stale avai
 	tell({ type: 'resync' })
 	await resyncRead.reached
 
+	const beforeOldReadCompletion = observations.length
 	oldRead.release()
 	await vi.waitFor(function oldReadNotified() {
-		expect(observations.length).toBeGreaterThan(0)
+		expect(observations.length).toBeGreaterThan(beforeOldReadCompletion)
 	})
-	expect(observations.at(-1)).toEqual({ canUndo: false, canRedo: false })
+	expect(observations.at(-1)).toMatchObject({
+		terminal: true,
+		canUndo: false,
+		canRedo: false,
+	})
+	const beforeResyncCompletion = observations.length
 	resyncRead.release()
 	await vi.waitFor(function resyncNotified() {
-		expect(observations.at(-1)).toEqual({ canUndo: false, canRedo: true })
+		expect(observations.length).toBeGreaterThan(beforeResyncCompletion)
+	})
+	expect(observations.at(-1)).toMatchObject({
+		terminal: true,
+		canUndo: false,
+		canRedo: true,
 	})
 })

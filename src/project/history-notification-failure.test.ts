@@ -112,7 +112,7 @@ it('an unrelated history read fails while undo waits → undo still returns the 
 	await vi.waitFor(function channelHeardCommit() {
 		expect(heardChangeIds).toContain(undone.changeId)
 	})
-	expect(reader.state.documents.get(documentId)).toMatchObject({ canUndo: false, canRedo: true })
+	expect(reader.state.documents.get(documentId)).toMatchObject({ canUndo: true, canRedo: false })
 	const undoneChildren = await document.query.getRecordsByTagName('A')
 	const laterChildren = await document.query.getRecordsByTagName('B')
 	expect({ undone: undoneChildren.length, later: laterChildren.length }).toEqual({
@@ -173,65 +173,4 @@ it('a later unversioned history read fails while undo waits → undo availabilit
 
 	await expect(undo).resolves.toMatchObject({ changeId: expect.any(String) })
 	expect(reader.state.documents.get(documentId)).toMatchObject({ canUndo: true, canRedo: true })
-})
-
-it('a later change has a failed unversioned read → availability recovers from the current history', async () => {
-	const name = `history-notification-${crypto.randomUUID()}`
-	const writer = await new Project({
-		configs: { default: TEST_DIALECTE_CONFIG },
-		storage: { type: 'inMemory' },
-	}).open(name)
-	const store: Store = new InMemoryStore(name, {
-		runtime: { configs: { default: TEST_DIALECTE_CONFIG }, defaultConfigKey: 'default' },
-	})
-	const getStatusWithoutVersion = store.getHistoryStatus.bind(store)
-	store.getHistoryStatus = async function withoutVersion(id) {
-		const status = await getStatusWithoutVersion(id)
-		return { canUndo: status.canUndo, canRedo: status.canRedo }
-	}
-	const gate = gateStore({ store })
-	const reader = new Project({
-		configs: { default: TEST_DIALECTE_CONFIG },
-		storage: { type: 'custom', store: gate.store },
-	})
-	onTestFinished(async function destroyProject() {
-		gate.releaseAll()
-		await reader.close()
-		await writer.destroy()
-	})
-	const documentId = await writer.initEmptyDocument()
-	const writerDocument = writer.openDocument(documentId)
-	await writerDocument.transaction(async function addFirstChild(tx) {
-		const root = await tx.getRoot()
-		await tx.addChild(root, { tagName: 'A', attributes: [] })
-	})
-	await reader.open(name)
-	const reports = quietReports()
-	const failure = new Error('history read refused')
-	const heldAnswer = gate.holdAnswer({ member: 'getHistoryStatus' })
-	const undo = reader.undo(documentId)
-	await heldAnswer.reached
-
-	const getHistoryStatus = store.getHistoryStatus.bind(store)
-	let failNext = true
-	store.getHistoryStatus = async function refuseOneHistoryRead(id) {
-		if (failNext) {
-			failNext = false
-			throw failure
-		}
-		return getHistoryStatus(id)
-	}
-	await writerDocument.transaction(async function addSecondChild(tx) {
-		const root = await tx.getRoot()
-		await tx.addChild(root, { tagName: 'B', attributes: [] })
-	})
-	await vi.waitFor(function readFailureReported() {
-		expect(reportedFailures({ reports })).toContain(failure)
-	})
-	heldAnswer.release()
-
-	await expect(undo).resolves.toMatchObject({ changeId: expect.any(String) })
-	await vi.waitFor(function currentAvailability() {
-		expect(reader.state.documents.get(documentId)).toMatchObject({ canUndo: false, canRedo: true })
-	})
 })

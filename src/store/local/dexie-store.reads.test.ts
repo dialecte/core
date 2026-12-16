@@ -148,7 +148,7 @@ describe('DexieStore - a read while its connection reloads', () => {
 				{ answer: 2 },
 				{ answer: ['a'] },
 				{ answer: true },
-				{ answer: { canUndo: true, canRedo: false } },
+				{ answer: expect.objectContaining({ canUndo: true, canRedo: false }) },
 				{ answer: 1 },
 				{ answer: 'blob-a' },
 				{ answer: ['blob-a'] },

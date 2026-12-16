@@ -549,11 +549,10 @@ describe('Project - open() on a Project already open closes it wholly first', ()
 			const root = await tx.getRoot()
 			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
-		await new Promise(function letMessagesArrive(resolve) {
-			setTimeout(resolve, 20)
+		await vi.waitFor(function commitHeardOnce() {
+			expect(heard).toEqual([expect.objectContaining({ type: 'commit', documentId })])
 		})
 		listener.close()
-		expect(heard).toEqual([expect.objectContaining({ type: 'commit', documentId })])
 		await project.destroy()
 	})
 

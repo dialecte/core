@@ -191,6 +191,8 @@ onScopeDispose(unsubscribe)
   its history answer is outdated and dropped or has the same version as the
   applied answer. An equal version is applied without changing the flags.
 - History answers with a version from the same engine are applied by count.
+  A commit's announced version also prevents an older in-flight answer from
+  replacing newer availability, even when the refresh for that commit fails.
   A resync discards in-flight answers started before it. Answers without
   comparable versions use request order as a best-effort fallback.
 

@@ -72,7 +72,35 @@ export const BROWSER_ONLY_TEST_FILES: readonly TierOnlyTestFile[] = [
 	},
 	{
 		path: 'src/store/sqlite/runtime/serve-sqlite-engine.test.ts',
-		why: 'the SQLite engine served from a worker, its files in OPFS',
+		why: 'the SQLite engine worker opening projects and handling write failures in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.pool-recovery.test.ts',
+		why: 'SQLite engine worker pools that fail to open, resume, or recover in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.open-failure.test.ts',
+		why: 'SQLite engine worker opens that fail before a database is ready in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.import-close.test.ts',
+		why: 'SQLite engine worker import and database-close failures in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.project-identity.test.ts',
+		why: 'SQLite engine worker project identity across views and dialectes in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.multiple-dialectes.test.ts',
+		why: 'SQLite engine workers serving multiple dialectes in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.multiple-dialectes-lifecycle.test.ts',
+		why: 'SQLite engine worker state across dialecte open and destroy operations in OPFS',
+	},
+	{
+		path: 'src/store/sqlite/runtime/serve-sqlite-engine.destroy.test.ts',
+		why: 'SQLite engine worker project destruction through its store and clients in OPFS',
 	},
 	{
 		path: 'src/store/sqlite/runtime/engine-control-loop.test.ts',

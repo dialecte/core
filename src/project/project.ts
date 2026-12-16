@@ -797,8 +797,19 @@ export class Project<
 	}): Promise<void> {
 		const entry = this.state.documents.get(params.documentId)
 		if (!entry) return
+		const state = this.historyReads.get(entry) ?? { issued: 0, applied: 0 }
+		this.historyReads.set(entry, state)
 		const knownVersion = params.knownVersion
-		const appliedVersion = this.historyReads.get(entry)?.version
+		const appliedVersion = state.version
+		const announcedVersion = state.announcedVersion
+		if (
+			knownVersion &&
+			(announcedVersion?.engineId !== knownVersion.engineId ||
+				knownVersion.count > announcedVersion.count)
+		) {
+			state.announcedVersion = knownVersion
+			state.announcedSequence = state.issued + 1
+		}
 		if (
 			knownVersion &&
 			appliedVersion?.engineId === knownVersion.engineId &&
@@ -806,11 +817,20 @@ export class Project<
 		)
 			return
 		const epoch = this.historyEpoch
-		const state = this.historyReads.get(entry) ?? { issued: 0, applied: 0 }
-		this.historyReads.set(entry, state)
 		const sequence = ++state.issued
 		const status = await params.store.getHistoryStatus(params.documentId)
 		if (this.historyEpoch !== epoch || this.state.documents.get(params.documentId) !== entry) return
+		const latestAnnouncedVersion = state.announcedVersion
+		if (
+			status.version &&
+			latestAnnouncedVersion &&
+			((status.version.engineId === latestAnnouncedVersion.engineId &&
+				status.version.count < latestAnnouncedVersion.count) ||
+				(status.version.engineId !== latestAnnouncedVersion.engineId &&
+					state.announcedSequence !== undefined &&
+					sequence < state.announcedSequence))
+		)
+			return
 		const previous = state.version
 		if (status.version && previous?.engineId === status.version.engineId) {
 			if (status.version.count < previous.count) return
