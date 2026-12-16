@@ -138,8 +138,7 @@ EngineApi {
   getChangeLog: (documentId: string) => Promise<ChangeLogEntry[]>
   getDocument: (documentId: string) => Promise<DocumentRecord | undefined>
   getDocuments: () => Promise<DocumentRecord[]>
-  getHistoryStatus: (documentId: string) => Promise<{ canUndo: boolean; canRedo: boolean; }>
-  getHistoryStatusVersioned: (documentId: string) => Promise<VersionedHistoryStatus>
+  getHistoryStatus: (documentId: string) => Promise<{ canUndo: boolean; canRedo: boolean; version?: StoreVersion | undefined; }>
   getMany: (ids: string[], documentId: string) => Promise<(AnyRawRecord | undefined)[]>
   getStandaloneBlobs: () => Promise<BlobRecord[]>
   getWriteOutcome: (params: { writeId: string; }) => Promise<WriteOutcome>
@@ -346,11 +345,6 @@ UnknownCommitChanges {
 
 VersionedAnswer<GenericMember extends VersionedReadMember = VersionedReadMember> {
   value: Awaited<ReturnType<Required<Pick<Store, "get" | "getByDocumentId" | "getByTagNameInDocument" | "getByAttributes" | "getMany">>[GenericMember]>>
-  version: StoreVersion
-}
-
-VersionedHistoryStatus {
-  value: { canUndo: boolean; canRedo: boolean; }
   version: StoreVersion
 }
 
