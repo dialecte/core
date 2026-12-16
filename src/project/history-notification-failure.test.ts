@@ -8,6 +8,58 @@ import { quietReports, reportedFailures } from '@/utils/tell-listener.fixtures'
 
 import type { Store } from '@/store'
 
+it.each(['undo', 'redo'] as const)(
+	'a local %s whose history read fails → the step is broadcast and local subscribers are woken',
+	async (operation) => {
+		const name = `history-notification-${crypto.randomUUID()}`
+		const store = new InMemoryStore(name, {
+			runtime: { configs: { default: TEST_DIALECTE_CONFIG }, defaultConfigKey: 'default' },
+		})
+		const project = await new Project({
+			configs: { default: TEST_DIALECTE_CONFIG },
+			storage: { type: 'custom', store },
+		}).open(name)
+		onTestFinished(async function destroyProject() {
+			await project.destroy()
+		})
+		const documentId = await project.initEmptyDocument()
+		const document = project.openDocument(documentId)
+		await document.transaction(async function addChild(tx) {
+			const root = await tx.getRoot()
+			await tx.addChild(root, { tagName: 'A', attributes: [] })
+		})
+		if (operation === 'redo') await project.undo(documentId)
+		const channel = project.createChannel()
+		onTestFinished(function closeChannel() {
+			channel.close()
+		})
+		const messages: unknown[] = []
+		channel.onmessage = function hear(event) {
+			messages.push(event.data)
+		}
+		const notified = vi.fn()
+		const subscriberFailure = new Error('subscriber refused')
+		document.subscribe(function refuseNotification() {
+			throw subscriberFailure
+		})
+		document.subscribe(notified)
+		const reports = quietReports()
+		const failure = new Error('history read refused')
+		store.getHistoryStatus = async function refuseHistoryRead() {
+			throw failure
+		}
+
+		await expect(project[operation](documentId)).rejects.toBe(failure)
+		expect(notified).toHaveBeenCalledWith(true)
+		expect(reportedFailures({ reports })).toContain(subscriberFailure)
+		await vi.waitFor(function stepBroadcast() {
+			expect(messages).toContainEqual(
+				expect.objectContaining({ type: 'commit', documentId, changeId: expect.any(String) }),
+			)
+		})
+	},
+)
+
 it('a foreign commit whose history read fails → document subscribers still woken and the read failure reported', async () => {
 	const name = `history-notification-${crypto.randomUUID()}`
 	const writer = await new Project({
@@ -112,7 +164,7 @@ it('an unrelated history read fails while undo waits → undo still returns the 
 	await vi.waitFor(function channelHeardCommit() {
 		expect(heardChangeIds).toContain(undone.changeId)
 	})
-	expect(reader.state.documents.get(documentId)).toMatchObject({ canUndo: true, canRedo: false })
+	expect(reader.state.documents.get(documentId)).toMatchObject({ canUndo: false, canRedo: true })
 	const undoneChildren = await document.query.getRecordsByTagName('A')
 	const laterChildren = await document.query.getRecordsByTagName('B')
 	expect({ undone: undoneChildren.length, later: laterChildren.length }).toEqual({

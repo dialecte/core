@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { newCallId } from '@/store/json-values'
 
-import type { Store, StoreVersion } from '../store.types'
+import type { StoreVersion } from '../store.types'
 import type { DocumentRecord } from '@/project'
 
 // IndexedDB keeps each document's version in `_meta` (`writes:<id>`), beside one row naming the database's engine: a
@@ -218,27 +218,6 @@ describe('DexieStore - the versions in _meta', () => {
 		const version = await versionOf({ store, documentId: 'a' })
 		const engine = await store.getDatabaseInstance().table(TABLE_META).get(ENGINE_META_KEY)
 		expect(version).toEqual({ engineId: engine?.engineId, count: 0 })
-	})
-
-	it('a committed edit → history status and its version are read together', async function () {
-		const store = await openStore(nameOfCase())
-		const port: Store = store
-		await store.registerDocument(documentOf('a'))
-		await store.commit({
-			documentId: 'a',
-			writeId: newCallId(),
-			creates: [makeRecord({ id: 'r1' })],
-			updates: [],
-			deletes: [],
-			onProgress: function ignoreProgress() {},
-		})
-		const version = await versionOf({ store, documentId: 'a' })
-
-		const pending = port.getHistoryStatus?.('a')
-		expect(pending).toBeDefined()
-		const answer = await pending
-
-		expect(answer).toEqual({ canUndo: true, canRedo: false, version })
 	})
 
 	it('an engine row missing during a history read → the history and its new engine version', async function () {

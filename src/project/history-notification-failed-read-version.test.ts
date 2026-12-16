@@ -6,7 +6,7 @@ import { InMemoryStore } from '@/store'
 import { gateStore, TEST_DIALECTE_CONFIG } from '@/test'
 import { quietReports, reportedFailures } from '@/utils/tell-listener.fixtures'
 
-it('a newer commit refresh fails while an older read waits → the newer flags remain', async () => {
+it('a newer commit refresh fails while an older read waits → the successful undo flags are applied', async () => {
 	const name = `history-notification-${crypto.randomUUID()}`
 	const writer = await new Project({
 		configs: { default: TEST_DIALECTE_CONFIG },
@@ -54,7 +54,7 @@ it('a newer commit refresh fails while an older read waits → the newer flags r
 
 	await expect(undo).resolves.toMatchObject({ changeId: expect.any(String) })
 	expect(reader.state.documents.get(documentId)).toMatchObject({
-		canUndo: true,
-		canRedo: false,
+		canUndo: false,
+		canRedo: true,
 	})
 })

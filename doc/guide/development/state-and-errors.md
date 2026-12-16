@@ -191,10 +191,13 @@ onScopeDispose(unsubscribe)
   its history answer is outdated and dropped or has the same version as the
   applied answer. An equal version is applied without changing the flags.
 - History answers with a version from the same engine are applied by count.
-  A commit's announced version also prevents an older in-flight answer from
-  replacing newer availability, even when the refresh for that commit fails.
-  A resync discards in-flight answers started before it. Answers without
-  comparable versions use request order as a best-effort fallback.
+  An answer is compared with the last successfully applied version, not a
+  later announcement whose read may fail. A resync discards in-flight answers
+  started before it. Answers without comparable versions use request order as
+  a best-effort fallback.
+- A local undo or redo also sends a terminal notification if its history read
+  fails. The call rejects with the read failure after notifying subscribers;
+  its flags retain their last-known values.
 
 ### DocumentEntry (Project-level)
 

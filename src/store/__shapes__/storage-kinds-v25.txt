@@ -919,6 +919,8 @@ Query<GenericConfig extends AnyDialecteConfig> {
   getTree: <GenericElement extends ElementsOf<GenericConfig>>(refOrRecord: RefOrRecord<GenericConfig, GenericElement> | undefined, options?: GetTreeParams<GenericConfig, GenericElement> | undefined) => Promise<TreeRecord<GenericConfig, GenericElement> | undefined>
   kind: "query" | "transaction"
   perf: Perf
+  readScoped: <GenericResult>(call: (query: Query<GenericConfig>) => GenericResult) => GenericResult
+  reads: QueryReads<GenericConfig>
   store: Store
   validate: ValidateQuery<GenericConfig>
 }
@@ -934,6 +936,8 @@ QueryContext<GenericConfig extends AnyDialecteConfig> {
   stagedOperations: StagedOperations<GenericConfig>
   store: Store
 }
+
+QueryReads<GenericConfig extends AnyDialecteConfig> = { kind: "none"; } | { kind: "opens"; open: () => Query<GenericConfig>; } | { kind: "scoped"; scope: ReadScope; open: () => Query<GenericConfig>; }
 
 RawRecord<GenericConfig extends AnyDialecteConfig, GenericElement extends ElementsOf<GenericConfig>> {
   attributes: (Attribute<GenericConfig, GenericElement> | QualifiedAttribute<GenericConfig, GenericElement>)[]

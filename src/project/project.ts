@@ -23,6 +23,7 @@ import { invariant } from '@/utils'
 import { tellListener } from '@/utils/tell-listener'
 import { TOLD_OF } from '@/utils/tell-listener.constants'
 
+import type { HistoryReadState } from './project.types'
 import type {
 	InitEmptyDocumentOptions,
 	ImportDocumentOptions,
@@ -43,7 +44,6 @@ import type {
 	ProjectState,
 	DocumentEntry,
 	DocumentRecord,
-	HistoryReadState,
 } from './types'
 import type { ExtensionModules, MergedExtensions, QueryExtensions, Query } from '@/document'
 import type { Perf } from '@/perf'
@@ -295,9 +295,9 @@ export class Project<
 	}
 
 	/**
-	 * Post the changes of this Project's own the store told, each once: `own` (the call's change, its state already
-	 * updated) posted as the call made it when told; every other folded into the state, then posted. Without `own`, as
-	 * after a write refused with its connection lost: only what the store told is posted, nothing guessed.
+	 * Post the changes of this Project's own the store told, each once: `own` posted as the call made it when told;
+	 * every other posted and folded into the state. Undo and redo post before refreshing their history flags. Without
+	 * `own`, as after a write refused with its connection lost: only what the store told is posted, nothing guessed.
 	 */
 	private postToldChanges(params: { own?: ProjectChannelMessage }): void {
 		const { own } = params
@@ -765,6 +765,20 @@ export class Project<
 		await this.readHistoryStatus({ store: this.store, documentId })
 	}
 
+	private async refreshOwnHistoryAndSignal(documentId: string): Promise<void> {
+		try {
+			await this.refreshHistoryStatus(documentId)
+		} catch (thrown) {
+			try {
+				this.signalStateChange(documentId, true)
+			} catch (failure) {
+				this.reportFoldFailure({ told: 'commit', thrown: failure })
+			}
+			throw thrown
+		}
+		this.signalStateChange(documentId, true)
+	}
+
 	private async refreshHistoryAndSignal(params: {
 		documentId: string
 		told: 'commit' | 'resync'
@@ -801,15 +815,6 @@ export class Project<
 		this.historyReads.set(entry, state)
 		const knownVersion = params.knownVersion
 		const appliedVersion = state.version
-		const announcedVersion = state.announcedVersion
-		if (
-			knownVersion &&
-			(announcedVersion?.engineId !== knownVersion.engineId ||
-				knownVersion.count > announcedVersion.count)
-		) {
-			state.announcedVersion = knownVersion
-			state.announcedSequence = state.issued + 1
-		}
 		if (
 			knownVersion &&
 			appliedVersion?.engineId === knownVersion.engineId &&
@@ -820,26 +825,13 @@ export class Project<
 		const sequence = ++state.issued
 		const status = await params.store.getHistoryStatus(params.documentId)
 		if (this.historyEpoch !== epoch || this.state.documents.get(params.documentId) !== entry) return
-		const latestAnnouncedVersion = state.announcedVersion
-		if (
-			status.version &&
-			latestAnnouncedVersion &&
-			((status.version.engineId === latestAnnouncedVersion.engineId &&
-				status.version.count < latestAnnouncedVersion.count) ||
-				(status.version.engineId !== latestAnnouncedVersion.engineId &&
-					state.announcedSequence !== undefined &&
-					sequence < state.announcedSequence))
-		)
-			return
 		const previous = state.version
 		if (status.version && previous?.engineId === status.version.engineId) {
 			if (status.version.count < previous.count) return
-		} else if (status.version && previous) {
-			if (sequence < state.applied) return
-		} else if (!status.version && sequence < state.applied) {
+		} else if (sequence < state.applied) {
 			return
 		}
-		state.applied = sequence
+		state.applied = Math.max(state.applied, sequence)
 		state.version = status.version
 		entry.canUndo = status.canUndo
 		entry.canRedo = status.canRedo
@@ -1357,8 +1349,6 @@ export class Project<
 			// nothing stepped: nothing changed, nothing told
 			if (step === false) return false
 			this.voidReadScopes(documentId)
-			// Update local state deterministically (the channel echo would do this
-			// too, but asynchronously) before announcing.
 			const timestamp = Date.now()
 			documentState.lastUpdate = timestamp
 			this.broadcast({
@@ -1369,8 +1359,7 @@ export class Project<
 				changes: step.changes,
 				version: step.version,
 			})
-			await this.refreshHistoryStatus(documentId)
-			this.signalStateChange(documentId, true)
+			await this.refreshOwnHistoryAndSignal(documentId)
 			return step
 		})
 	}
@@ -1409,8 +1398,7 @@ export class Project<
 				changes: step.changes,
 				version: step.version,
 			})
-			await this.refreshHistoryStatus(documentId)
-			this.signalStateChange(documentId, true)
+			await this.refreshOwnHistoryAndSignal(documentId)
 			return step
 		})
 	}
