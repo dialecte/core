@@ -8,13 +8,26 @@ import { quietReports, reportedFailures } from '@/utils/tell-listener.fixtures'
 
 import type { Store } from '@/store'
 
-it.each(['undo', 'redo'] as const)(
-	'a local %s whose history read fails → the step is broadcast and local subscribers are woken',
-	async (operation) => {
+function makeAnnouncingStore(params: { name: string }): Store {
+	return new InMemoryStore(params.name, {
+		runtime: { configs: { default: TEST_DIALECTE_CONFIG }, defaultConfigKey: 'default' },
+	})
+}
+
+function makeNonAnnouncingStore(params: { name: string }): Store {
+	const store = makeAnnouncingStore(params)
+	store.subscribe = undefined
+	return store
+}
+
+it.each([
+	{ store: 'with subscribe', createStore: makeAnnouncingStore },
+	{ store: 'without subscribe', createStore: makeNonAnnouncingStore },
+] as const)(
+	'a local undo whose history read fails on a store $store → the step is broadcast and local subscribers are woken',
+	async ({ createStore }) => {
 		const name = `history-notification-${crypto.randomUUID()}`
-		const store = new InMemoryStore(name, {
-			runtime: { configs: { default: TEST_DIALECTE_CONFIG }, defaultConfigKey: 'default' },
-		})
+		const store = createStore({ name })
 		const project = await new Project({
 			configs: { default: TEST_DIALECTE_CONFIG },
 			storage: { type: 'custom', store },
@@ -28,7 +41,6 @@ it.each(['undo', 'redo'] as const)(
 			const root = await tx.getRoot()
 			await tx.addChild(root, { tagName: 'A', attributes: [] })
 		})
-		if (operation === 'redo') await project.undo(documentId)
 		const channel = project.createChannel()
 		onTestFinished(function closeChannel() {
 			channel.close()
@@ -49,7 +61,60 @@ it.each(['undo', 'redo'] as const)(
 			throw failure
 		}
 
-		await expect(project[operation](documentId)).rejects.toBe(failure)
+		await expect(project.undo(documentId)).rejects.toBe(failure)
+		expect(notified).toHaveBeenCalledWith(true)
+		expect(reportedFailures({ reports })).toContain(subscriberFailure)
+		await vi.waitFor(function stepBroadcast() {
+			expect(messages).toContainEqual(
+				expect.objectContaining({ type: 'commit', documentId, changeId: expect.any(String) }),
+			)
+		})
+	},
+)
+
+it.each([
+	{ store: 'with subscribe', createStore: makeAnnouncingStore },
+	{ store: 'without subscribe', createStore: makeNonAnnouncingStore },
+] as const)(
+	'a local redo whose history read fails on a store $store → the step is broadcast and local subscribers are woken',
+	async ({ createStore }) => {
+		const name = `history-notification-${crypto.randomUUID()}`
+		const store = createStore({ name })
+		const project = await new Project({
+			configs: { default: TEST_DIALECTE_CONFIG },
+			storage: { type: 'custom', store },
+		}).open(name)
+		onTestFinished(async function destroyProject() {
+			await project.destroy()
+		})
+		const documentId = await project.initEmptyDocument()
+		const document = project.openDocument(documentId)
+		await document.transaction(async function addChild(tx) {
+			const root = await tx.getRoot()
+			await tx.addChild(root, { tagName: 'A', attributes: [] })
+		})
+		await project.undo(documentId)
+		const channel = project.createChannel()
+		onTestFinished(function closeChannel() {
+			channel.close()
+		})
+		const messages: unknown[] = []
+		channel.onmessage = function hear(event) {
+			messages.push(event.data)
+		}
+		const notified = vi.fn()
+		const subscriberFailure = new Error('subscriber refused')
+		document.subscribe(function refuseNotification() {
+			throw subscriberFailure
+		})
+		document.subscribe(notified)
+		const reports = quietReports()
+		const failure = new Error('history read refused')
+		store.getHistoryStatus = async function refuseHistoryRead() {
+			throw failure
+		}
+
+		await expect(project.redo(documentId)).rejects.toBe(failure)
 		expect(notified).toHaveBeenCalledWith(true)
 		expect(reportedFailures({ reports })).toContain(subscriberFailure)
 		await vi.waitFor(function stepBroadcast() {

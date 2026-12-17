@@ -250,6 +250,7 @@ export class Document<
 		let tx: (Transaction<GenericConfig> & AllExtensions<GenericExtension>) | undefined
 		// the commit's id: its history entry's writeId and its message's changeId
 		const changeId = newCallId()
+		let committed = false
 
 		try {
 			this.runtime.activeTransactions++
@@ -263,11 +264,8 @@ export class Document<
 
 			await transaction.finishStaging({ reporting: false })
 			const { changes, version } = await transaction.commit({ writeId: changeId })
+			committed = true
 			this.voidReadScopes()
-			// Refresh canUndo/canRedo on the shared entry locally (mirrors
-			// Project.undo/redo) so state is correct synchronously — no channel
-			// echo required.
-			await this.refreshHistoryStatus()
 			this.broadcast({
 				type: 'commit',
 				documentId: this.documentId,
@@ -276,6 +274,8 @@ export class Document<
 				changes,
 				version,
 			})
+			// Refresh canUndo/canRedo on the shared entry locally; no channel echo is required.
+			await this.refreshHistoryStatus()
 			transaction.clearStagedOperations()
 			transaction.clearRecordCache()
 			this.state.history.push({
@@ -286,7 +286,7 @@ export class Document<
 
 			return result
 		} catch (error) {
-			await this.readAgainAfterLoss({ thrown: error, changeId })
+			if (!committed) await this.readAgainAfterLoss({ thrown: error, changeId })
 			throw this.reportFailure(error)
 		} finally {
 			// the transaction's own state ended first: a subscriber that throws as it is told below never holds the
@@ -402,12 +402,11 @@ export class Document<
 
 				// this attempt's id: one refused not-applied and committed again is another write, under another id
 				const changeId = newCallId()
+				let committed = false
 				try {
 					const { changes, version } = await tx.commit({ writeId: changeId })
+					committed = true
 					this.voidReadScopes()
-					// Refresh canUndo/canRedo locally so the shared entry is correct
-					// synchronously — no channel echo required.
-					await this.refreshHistoryStatus()
 					this.broadcast({
 						type: 'commit',
 						documentId: this.documentId,
@@ -416,6 +415,8 @@ export class Document<
 						changes,
 						version,
 					})
+					// Refresh canUndo/canRedo locally; no channel echo is required.
+					await this.refreshHistoryStatus()
 
 					tx.clearStagedOperations()
 					tx.clearRecordCache()
@@ -425,9 +426,11 @@ export class Document<
 						timestamp: Date.now(),
 					})
 				} catch (error) {
-					// known not to have landed: the prepared commit can be made again
-					if (wasNotApplied({ thrown: error })) settled = false
-					await this.readAgainAfterLoss({ thrown: error, changeId })
+					if (!committed) {
+						// known not to have landed: the prepared commit can be made again
+						if (wasNotApplied({ thrown: error })) settled = false
+						await this.readAgainAfterLoss({ thrown: error, changeId })
+					}
 					throw this.reportFailure(error)
 				} finally {
 					this.runtime.activeTransactions--

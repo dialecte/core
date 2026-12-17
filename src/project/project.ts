@@ -395,11 +395,7 @@ export class Project<
 		return this.writes.count > 0 || this.importsInFlight.size > 0
 	}
 
-	/**
-	 * The changes of this Project's own kept, once no call runs to post them (none made them, or the one that did
-	 * ended without posting - a transaction that threw): posted and folded on a microtask. A call running then claims
-	 * them instead, posting them once its state holds its own.
-	 */
+	/** Post any changes of this Project's own that no running call claimed, once the Project is idle. */
 	private drainWhenIdle(): void {
 		if (this.ownChangesTold.length === 0 || this.callsRunning()) return
 		queueMicrotask(() => this.postUnclaimedChanges())
