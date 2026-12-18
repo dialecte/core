@@ -154,7 +154,7 @@ const ANSWERED: Record<string, StoreContractCase> = {
 			})
 			const afterRefusedRedo = await store.getHistoryStatus(DOCUMENT_ID)
 			const created = await store.get('n', DOCUMENT_ID)
-			expect({ afterRefusedUndo, afterRefusedRedo, created }).toEqual({
+			expect({ afterRefusedUndo, afterRefusedRedo, created }).toMatchObject({
 				afterRefusedUndo: { canUndo: true, canRedo: false },
 				afterRefusedRedo: { canUndo: false, canRedo: true },
 				created: undefined,

@@ -165,6 +165,42 @@ const versions: StoreContractCases = {
 			expect(withRead.version).toEqual(alone)
 		},
 	},
+	'a history read overlapping an undo → flags and version describe the same state': {
+		needs: ['history', 'second-connection'],
+		act: async ({ store, connect }) => {
+			await seed({ store })
+			const initial = await versionNow({ store })
+			const empty = await store.getHistoryStatus(DOCUMENT_ID)
+			expect(empty).toEqual({ canUndo: false, canRedo: false, version: initial })
+
+			await commitCreating({ store, id: 'r2' })
+			const before = await versionNow({ store })
+			const committed = await store.getHistoryStatus(DOCUMENT_ID)
+			expect(committed).toEqual({ canUndo: true, canRedo: false, version: before })
+
+			const other = await connect()
+			const reading = store.getHistoryStatus(DOCUMENT_ID)
+			const undoing = other.undo({ documentId: DOCUMENT_ID, changeId: 'undo-1' })
+			const [snapshot, undone] = await Promise.all([reading, undoing])
+			expect(undone).not.toBe(false)
+			const after = await versionNow({ store })
+			expect(after).toEqual({ engineId: before.engineId, count: before.count + 1 })
+			expect([
+				{ canUndo: true, canRedo: false, version: before },
+				{ canUndo: false, canRedo: true, version: after },
+			]).toContainEqual(snapshot)
+			const afterUndo = await store.getHistoryStatus(DOCUMENT_ID)
+			expect(afterUndo).toEqual({ canUndo: false, canRedo: true, version: after })
+
+			await other.redo({ documentId: DOCUMENT_ID, changeId: 'redo-1' })
+			const redone = await store.getHistoryStatus(DOCUMENT_ID)
+			expect(redone).toEqual({
+				canUndo: true,
+				canRedo: false,
+				version: { engineId: after.engineId, count: after.count + 1 },
+			})
+		},
+	},
 	'two connections to one store → the same engine id, a write of one read by the other': {
 		needs: ['second-connection'],
 		act: async ({ store, connect }) => {

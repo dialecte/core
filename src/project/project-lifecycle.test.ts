@@ -542,18 +542,22 @@ describe('Project - open() on a Project already open closes it wholly first', ()
 		await project.open(name)
 		const heard: unknown[] = []
 		const listener = new BroadcastChannel(project.channelName)
+		const marker = new BroadcastChannel(project.channelName)
+		const markerHeard = Promise.withResolvers<void>()
 		listener.onmessage = function hear(event) {
-			heard.push(event.data)
+			if (event.data.type === 'marker') markerHeard.resolve()
+			else heard.push(event.data)
 		}
 		await previous.transaction(async function changeRoot(tx) {
 			const root = await tx.getRoot()
 			await tx.update(root, { attributes: { root: crypto.randomUUID() } })
 		})
-		await new Promise(function letMessagesArrive(resolve) {
-			setTimeout(resolve, 20)
-		})
-		listener.close()
+		await project.close()
+		marker.postMessage({ type: 'marker' })
+		await markerHeard.promise
 		expect(heard).toEqual([expect.objectContaining({ type: 'commit', documentId })])
+		marker.close()
+		listener.close()
 		await project.destroy()
 	})
 

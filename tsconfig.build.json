@@ -23,6 +23,7 @@
 	"include": ["src/**/*"],
 	"exclude": [
 		"**/*.test.ts",
+		"**/*.test.helpers.ts",
 		"**/*.script.ts",
 		"**/*.script.*.ts",
 		"**/*.fixtures.ts",

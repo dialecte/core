@@ -344,7 +344,11 @@ export class EngineStore implements Store {
 		return this.call('redo', params)
 	}
 
-	async getHistoryStatus(documentId: string): Promise<{ canUndo: boolean; canRedo: boolean }> {
+	async getHistoryStatus(documentId: string): Promise<{
+		canUndo: boolean
+		canRedo: boolean
+		version?: StoreVersion
+	}> {
 		return this.call('getHistoryStatus', documentId)
 	}
 

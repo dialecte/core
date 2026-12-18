@@ -220,6 +220,84 @@ describe('DexieStore - the versions in _meta', () => {
 		expect(version).toEqual({ engineId: engine?.engineId, count: 0 })
 	})
 
+	it('an engine row missing during a history read → the history and its new engine version', async function () {
+		const store = await openStore(nameOfCase())
+		await store.registerDocument(documentOf('a'))
+		await store.commit({
+			documentId: 'a',
+			writeId: newCallId(),
+			creates: [makeRecord({ id: 'r1' })],
+			updates: [],
+			deletes: [],
+			onProgress: function ignoreProgress() {},
+		})
+		await store.getDatabaseInstance().table(TABLE_META).delete(ENGINE_META_KEY)
+
+		const pending = store.getHistoryStatus('a')
+		await expect(pending).resolves.toEqual({
+			canUndo: true,
+			canRedo: false,
+			version: { engineId: expect.any(String), count: 1 },
+		})
+		const answer = await pending
+		const version = await versionOf({ store, documentId: 'a' })
+		expect(answer.version).toEqual(version)
+	})
+
+	it('a write queued during a history read → the flags and version come from one snapshot', async function () {
+		const name = nameOfCase()
+		const store = await openStore(name)
+		await store.registerDocument(documentOf('a'))
+		await store.commit({
+			documentId: 'a',
+			writeId: newCallId(),
+			creates: [makeRecord({ id: 'r1' })],
+			updates: [],
+			deletes: [],
+			onProgress: function ignoreProgress() {},
+		})
+		const writer = await openStore(name)
+		const before = await versionOf({ store, documentId: 'a' })
+		let write: Promise<void> | undefined
+		store
+			.getDatabaseInstance()
+			.table(TABLE_META)
+			.hook('reading', function queueWrite(row: unknown) {
+				if (
+					typeof row === 'object' &&
+					row !== null &&
+					'key' in row &&
+					row.key === 'head:a' &&
+					!write
+				) {
+					const transaction = writer
+						.getDatabaseInstance()
+						.backendDB()
+						.transaction(TABLE_META, 'readwrite')
+					const meta = transaction.objectStore(TABLE_META)
+					meta.put({ key: 'head:a', value: 0 })
+					meta.put({ key: `${VERSION_KEY_PREFIX}a`, value: before.count + 1 })
+					write = new Promise(function waitForWrite(resolve, reject) {
+						transaction.oncomplete = () => resolve()
+						transaction.onabort = () => reject(transaction.error)
+					})
+				}
+				return row
+			})
+
+		const answer = await store.getHistoryStatus('a')
+		expect(write).toBeDefined()
+		await write
+
+		expect(answer).toEqual({ canUndo: true, canRedo: false, version: before })
+		const after = await store.getHistoryStatus('a')
+		expect(after).toEqual({
+			canUndo: false,
+			canRedo: true,
+			version: { engineId: before.engineId, count: before.count + 1 },
+		})
+	})
+
 	it('a record count, then a write through another connection → the count after the write', async () => {
 		const name = nameOfCase()
 		const counting = await openStore(name)

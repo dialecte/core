@@ -23,6 +23,7 @@ import { invariant } from '@/utils'
 import { tellListener } from '@/utils/tell-listener'
 import { TOLD_OF } from '@/utils/tell-listener.constants'
 
+import type { HistoryReadState } from './project.types'
 import type {
 	InitEmptyDocumentOptions,
 	ImportDocumentOptions,
@@ -41,11 +42,19 @@ import type {
 	ProjectChannelResync,
 	ProjectParams,
 	ProjectState,
+	DocumentEntry,
 	DocumentRecord,
 } from './types'
 import type { ExtensionModules, MergedExtensions, QueryExtensions, Query } from '@/document'
 import type { Perf } from '@/perf'
-import type { ImportFileResult, ImportProgress, Store, StoreNotice } from '@/store'
+import type {
+	HistoryStep,
+	ImportFileResult,
+	ImportProgress,
+	Store,
+	StoreNotice,
+	StoreVersion,
+} from '@/store'
 import type { AnyDialecteConfig, BlobAttachment, BlobRecord, DialecteHooks } from '@/types'
 
 // ── Project class ────────────────────────────────────────────────────────────
@@ -102,6 +111,8 @@ export class Project<
 	private _channelName?: string
 	/** In-flight fire-and-forget work triggered by foreign messages, awaited on teardown. */
 	private readonly pendingBroadcastWork = new Set<Promise<void>>()
+	private readonly historyReads = new WeakMap<DocumentEntry, HistoryReadState>()
+	private historyEpoch = 0
 	private readonly storage: ProjectParams<GenericConfig>['storage']
 	/**
 	 * The dialecte the project belongs to (its declaration's `id`), when its factory said: with the name, which
@@ -284,9 +295,9 @@ export class Project<
 	}
 
 	/**
-	 * Post the changes of this Project's own the store told, each once: `own` (the call's change, its state already
-	 * updated) posted as the call made it when told; every other folded into the state, then posted. Without `own`, as
-	 * after a write refused with its connection lost: only what the store told is posted, nothing guessed.
+	 * Post the changes of this Project's own the store told, each once: `own` posted as the call made it when told;
+	 * every other posted and folded into the state. Undo and redo post before refreshing their history flags. Without
+	 * `own`, as after a write refused with its connection lost: only what the store told is posted, nothing guessed.
 	 */
 	private postToldChanges(params: { own?: ProjectChannelMessage }): void {
 		const { own } = params
@@ -384,11 +395,7 @@ export class Project<
 		return this.writes.count > 0 || this.importsInFlight.size > 0
 	}
 
-	/**
-	 * The changes of this Project's own kept, once no call runs to post them (none made them, or the one that did
-	 * ended without posting - a transaction that threw): posted and folded on a microtask. A call running then claims
-	 * them instead, posting them once its state holds its own.
-	 */
+	/** Post any changes of this Project's own that no running call claimed, once the Project is idle. */
 	private drainWhenIdle(): void {
 		if (this.ownChangesTold.length === 0 || this.callsRunning()) return
 		queueMicrotask(() => this.postUnclaimedChanges())
@@ -407,27 +414,29 @@ export class Project<
 	/** Changes may have been missed: the registry, each document's history read again, every document's view woken. */
 	private async resync(): Promise<void> {
 		if (this.closing) return
+		this.historyEpoch += 1
 		this.voidReadScopes()
 		let documentIds: string[] = []
 		try {
 			await this.refreshState()
 			documentIds = Array.from(this.state.documents.keys())
-			await Promise.all(documentIds.map((documentId) => this.refreshHistoryStatus(documentId)))
+			const reads = documentIds.map((documentId) =>
+				this.refreshHistoryAndSignal({ documentId, told: 'resync' }),
+			)
+			// Track every read, but tell channel listeners as soon as one fails.
+			const failed = Promise.withResolvers<void>()
+			for (const work of reads) {
+				this.trackBroadcastWork({ work, told: 'resync' })
+				void work.then(undefined, function readFailed() {
+					failed.resolve()
+				})
+			}
+			await Promise.race([Promise.allSettled(reads), failed.promise])
 		} finally {
-			// its own channel's listeners told too once the documents and their history are read again, the reads failed
-			// or not: what changed meanwhile reaches them through the state, not one by one (the name's channel of a
-			// store that announces nothing told them each change)
+			// Tell the channel after all history reads succeed or one fails; other reads keep running independently.
 			if (this.announcing && !this.closing) {
 				const resync: ProjectChannelResync = { type: 'resync', timestamp: Date.now() }
 				this._channel?.postMessage(resync)
-			}
-		}
-		for (const documentId of documentIds) {
-			// one document's subscriber failing wakes every other all the same
-			try {
-				this.signalStateChange(documentId, true)
-			} catch (thrown) {
-				this.reportFoldFailure({ told: 'resync', thrown })
 			}
 		}
 	}
@@ -665,12 +674,14 @@ export class Project<
 				// Tracked fire-and-forget: a late foreign message must not refresh
 				// flags on a store that teardown already closed.
 				this.trackBroadcastWork({
-					work: this.refreshHistoryStatus(message.documentId),
+					work: this.refreshHistoryAndSignal({
+						documentId: message.documentId,
+						told: 'commit',
+						version: message.version,
+					}),
 					told: message.type,
 				})
-				// A cross-realm commit changed this document — wake local subscribers so
-				// the UI refetches (the fold above already updated the shared entry).
-				this.signalStateChange(message.documentId, true)
+				this.signalStateChange(message.documentId, false)
 				break
 			}
 		}
@@ -750,13 +761,76 @@ export class Project<
 		await this.readHistoryStatus({ store: this.store, documentId })
 	}
 
+	private async refreshOwnHistoryAndSignal(documentId: string): Promise<void> {
+		try {
+			await this.refreshHistoryStatus(documentId)
+		} catch (thrown) {
+			try {
+				this.signalStateChange(documentId, true)
+			} catch (failure) {
+				this.reportFoldFailure({ told: 'commit', thrown: failure })
+			}
+			throw thrown
+		}
+		this.signalStateChange(documentId, true)
+	}
+
+	private async refreshHistoryAndSignal(params: {
+		documentId: string
+		told: 'commit' | 'resync'
+		version?: StoreVersion
+	}): Promise<void> {
+		try {
+			if (!this.closing)
+				await this.readHistoryStatus({
+					store: this.store,
+					documentId: params.documentId,
+					knownVersion: params.version,
+				})
+		} finally {
+			if (!this.closing) {
+				try {
+					this.signalStateChange(params.documentId, true)
+				} catch (thrown) {
+					// A subscriber's failure must not replace the history read's failure.
+					this.reportFoldFailure({ told: params.told, thrown })
+				}
+			}
+		}
+	}
+
 	/** A document's canUndo/canRedo read from `store` into its entry (the open's own read, before calls are taken). */
-	private async readHistoryStatus(params: { store: Store; documentId: string }): Promise<void> {
+	private async readHistoryStatus(params: {
+		store: Store
+		documentId: string
+		knownVersion?: StoreVersion
+	}): Promise<void> {
 		const entry = this.state.documents.get(params.documentId)
 		if (!entry) return
-		const { canUndo, canRedo } = await params.store.getHistoryStatus(params.documentId)
-		entry.canUndo = canUndo
-		entry.canRedo = canRedo
+		const state = this.historyReads.get(entry) ?? { issued: 0, applied: 0 }
+		this.historyReads.set(entry, state)
+		const knownVersion = params.knownVersion
+		const appliedVersion = state.version
+		if (
+			knownVersion &&
+			appliedVersion?.engineId === knownVersion.engineId &&
+			knownVersion.count <= appliedVersion.count
+		)
+			return
+		const epoch = this.historyEpoch
+		const sequence = ++state.issued
+		const status = await params.store.getHistoryStatus(params.documentId)
+		if (this.historyEpoch !== epoch || this.state.documents.get(params.documentId) !== entry) return
+		const previous = state.version
+		if (status.version && previous?.engineId === status.version.engineId) {
+			if (status.version.count < previous.count) return
+		} else if (sequence < state.applied) {
+			return
+		}
+		state.applied = Math.max(state.applied, sequence)
+		state.version = status.version
+		entry.canUndo = status.canUndo
+		entry.canRedo = status.canRedo
 	}
 
 	/**
@@ -1249,11 +1323,11 @@ export class Project<
 
 	/**
 	 * Revert the last committed transaction of a document and tell other tabs what it changed (the commit's inverse).
-	 * Does nothing, and tells nothing, when there is nothing to undo.
+	 * Answers the applied step and its changes, or `false` when there is nothing to undo.
 	 *
 	 * @intent undo the last change to a document, roll back a commit
 	 */
-	async undo(documentId: string): Promise<void> {
+	async undo(documentId: string): Promise<HistoryStep | false> {
 		return this.counted(async () => {
 			const documentState = this.state.documents.get(documentId)
 
@@ -1269,14 +1343,10 @@ export class Project<
 				write: () => this.store.undo({ documentId, changeId }),
 			})
 			// nothing stepped: nothing changed, nothing told
-			if (step === false) return
+			if (step === false) return false
 			this.voidReadScopes(documentId)
-			// Update local state deterministically (the channel echo would do this
-			// too, but asynchronously) before announcing.
 			const timestamp = Date.now()
 			documentState.lastUpdate = timestamp
-			await this.refreshHistoryStatus(documentId)
-			// posted first: a subscriber that throws fails the call, as a transaction's does, its change told all the same
 			this.broadcast({
 				type: 'commit',
 				documentId,
@@ -1285,17 +1355,18 @@ export class Project<
 				changes: step.changes,
 				version: step.version,
 			})
-			this.signalStateChange(documentId, true)
+			await this.refreshOwnHistoryAndSignal(documentId)
+			return step
 		})
 	}
 
 	/**
 	 * Re-apply the last undone transaction of a document and tell other tabs what it changed (the commit's changes).
-	 * Does nothing, and tells nothing, when there is nothing to redo.
+	 * Answers the applied step and its changes, or `false` when there is nothing to redo.
 	 *
 	 * @intent redo an undone change to a document
 	 */
-	async redo(documentId: string): Promise<void> {
+	async redo(documentId: string): Promise<HistoryStep | false> {
 		return this.counted(async () => {
 			const documentState = this.state.documents.get(documentId)
 
@@ -1311,12 +1382,10 @@ export class Project<
 				write: () => this.store.redo({ documentId, changeId }),
 			})
 			// nothing stepped: nothing changed, nothing told
-			if (step === false) return
+			if (step === false) return false
 			this.voidReadScopes(documentId)
 			const timestamp = Date.now()
 			documentState.lastUpdate = timestamp
-			await this.refreshHistoryStatus(documentId)
-			// posted first: a subscriber that throws fails the call, as a transaction's does, its change told all the same
 			this.broadcast({
 				type: 'commit',
 				documentId,
@@ -1325,7 +1394,8 @@ export class Project<
 				changes: step.changes,
 				version: step.version,
 			})
-			this.signalStateChange(documentId, true)
+			await this.refreshOwnHistoryAndSignal(documentId)
+			return step
 		})
 	}
 

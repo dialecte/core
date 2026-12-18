@@ -312,8 +312,12 @@ export interface Store {
 	 */
 	redo(params: { documentId: string; changeId: string }): Promise<HistoryStep | false>
 
-	/** Whether undo/redo are currently available for a document */
-	getHistoryStatus(documentId: string): Promise<{ canUndo: boolean; canRedo: boolean }>
+	/** Whether undo/redo are currently available for a document, and the document version when the store keeps one */
+	getHistoryStatus(documentId: string): Promise<{
+		canUndo: boolean
+		canRedo: boolean
+		version?: StoreVersion
+	}>
 
 	/** Return changelog entries for a document in ascending sequenceNumber order */
 	getChangeLog(documentId: string): Promise<ChangeLogEntry[]>

@@ -229,7 +229,7 @@ type HistoryCase = BaseXmlTestCase & {
 	history: (params: {
 		project: ActParams<TestDialecteConfig, BaseXmlTestCase>['project']
 		documentId: string
-	}) => Promise<void>
+	}) => Promise<unknown>
 	expected: Record<string, unknown>
 }
 

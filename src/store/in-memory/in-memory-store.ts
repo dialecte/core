@@ -584,8 +584,16 @@ export class InMemoryStore implements Store {
 		return { changeId, changes, version }
 	}
 
-	async getHistoryStatus(documentId: string): Promise<{ canUndo: boolean; canRedo: boolean }> {
+	async getHistoryStatus(documentId: string): Promise<{
+		canUndo: boolean
+		canRedo: boolean
+		version: StoreVersion
+	}> {
 		await this.guardOpen()
+		return { ...this.historyStatusOf(documentId), version: this.versionOf(documentId) }
+	}
+
+	private historyStatusOf(documentId: string): { canUndo: boolean; canRedo: boolean } {
 		const { heads, changelog } = this.readState()
 		const head = heads.get(documentId) ?? 0
 		const entries = changelog.get(documentId) ?? []
