@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-18
+
+### Added
+
+- Stores can return history availability and its document version in one atomic read.
+
+### Changed
+
+- **Breaking** - `Project.undo` and `Project.redo` return the applied history step and its changed record references, or `false` when no step was applied, instead of `void`. Callbacks typed to return `Promise<void>` must discard the result.
+- **Breaking** for library copies: the storage registry and SQLite engine and hub protocols changed. Align core versions across packages, open views and workers; stored data is unchanged.
+
+### Fixed
+
+- Document subscribers now receive updated Undo/Redo availability when notified of a commit, undo or redo from another Project instance.
+- Failed history reads are reported without suppressing document-change notifications; availability flags retain their last-known values.
+- A foreign change wakes document subscribers even while its history availability read is pending.
+- A successful history read updates Undo/Redo availability even when a newer change's read is pending or fails; an older answer cannot replace a newer applied one.
+- An undo or redo whose history read fails still notifies local document subscribers.
+- A committed transaction is broadcast once even when its subsequent history read fails; a prepared commit remains settled.
+- Document subscribers are notified of a resync even when its history read fails.
+- Failed overlapping history reads no longer suppress document-change notifications or overwrite newer availability.
+
 ## [0.23.0] - 2026-12-15
 
 ### Added
